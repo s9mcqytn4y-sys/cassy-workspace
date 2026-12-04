@@ -18,6 +18,12 @@ Keputusan: POS inti gratis, cloud berbayar, satu Git monorepo, Cassy tetap sebag
 
 ## Bukti CI yang sudah tersedia dan koreksi selama migrasi
 
+PR #1 digabung pada 5 Desember 2026, 00:36 WIB menjadi main 9703c47aab7d04a95420188f47afaa02cf15030c setelah seluruh 12 checks wajib kandidat ccb23a1 lulus. Candidate.json dari PR merekam synthetic merge checkout e60d225; ketiga component tree hashes sama dengan main hasil merge. Emulator live menyelesaikan 14 tes. Profil menu 50 tamu mencatat p95 10,63 ms dan nol 429; Lighthouse menu 79/97/96, median 96, accessibility 100. Ini pengukuran fixture CI, bukan gerai nyata.
+
+Audit lanjutan menemukan access log development belum menyamarkan token. Map demo/produksi juga dapat menyisakan query atau tiket WebSocket kedua. Ketiga konfigurasi kini menyimpan route tanpa query dan menyamarkan token path request/referer. Tes HTTP melalui Nginx asli mencakup sepuluh request per konfigurasi; fixture gagal sebelum perbaikan dan lulus sesudahnya. Perubahan ini tidak mengubah routing/cache key atau membuktikan seluruh error log dan log aplikasi telah diaudit. Penerapan pada layanan demo/produksi tetap melalui rilis terpisah.
+
+Backup cron kembali berhasil 4 Desember 23:15 WIB. Observasi berikutnya menemukan jeda pemicu dan umur backup melampaui satu jam. Jadwal tetap hourly; reliabilitas RPO satu jam pada host desktop belum ditutup hanya karena upload dan restore berhasil.
+
 Pada SHA 6adc230, build native KMP untuk iosArm64/iosSimulatorArm64/iosX64 dan Swift Package SwiftUI benar-benar lulus di macOS/Xcode. Backend format/vet/security/tests/build, PostgreSQL18/RLS/seed/restore stand-in, Android lint/R8 dan infra juga lulus. Lihat checks PR untuk hasil SHA setelah perbaikan terakhir.
 
 Kegagalan awal SDK Apple berasal dari setup-android v3 yang meminta paket tools yang sudah dihapus; diperbaiki dengan v4 dan paket eksplisit. Emulator CI sempat tidak dapat membuat userdata karena ruang disk tersisa 4,9 GB sedangkan profile meminta 7,3 GB; workflow menyediakan ruang runner dan membatasi partisi AVD, tanpa menurunkan tes. Lighthouse Guest sempat berada di bawah 85 akibat eksekusi JavaScript; optimasi bundle disertakan dan threshold tidak diturunkan. Hasil Lighthouse/emulator pada SHA akhir harus berasal dari run nyata, bukan disimpulkan dari perbaikan kode.
