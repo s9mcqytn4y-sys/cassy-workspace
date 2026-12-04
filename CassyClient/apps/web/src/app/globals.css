@@ -1,0 +1,312 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-tactile: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@theme {
+  --breakpoint-ipad: 1180px;
+
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-muted: var(--bg-muted);
+  --color-ink: var(--text-primary);
+  --color-subink: var(--text-secondary);
+  --color-subtle: var(--border-subtle);
+  --color-strong: var(--border-strong);
+  --color-cassy: var(--cassy-primary);
+  --color-cassy-fg: var(--cassy-on-primary);
+  --color-brand: var(--brand-primary);
+  --color-brand-fg: var(--brand-on-primary);
+  --color-accent: var(--brand-accent);
+  --color-accent-fg: var(--brand-on-accent);
+  --color-accent-ink: var(--brand-accent-text);
+
+  /* --font-jakarta is injected on <html> via next/font/local variable. */
+  --font-display: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  /* Two durations only (PRD v3 N10): 150ms for feedback, 300ms for the payment result. Every animation is
+     used through motion-safe:, so reduced motion shows the end state at once. */
+  --animate-pop: pop var(--motion-result) var(--ease-pop) both;
+  --animate-shake: shake var(--motion-result) ease-in-out both;
+  --animate-enter: enter var(--motion-feedback) var(--ease-standard) both;
+  --animate-sheet-up: sheet-up var(--motion-result) var(--ease-standard) both;
+
+  @keyframes enter {
+    from {
+      transform: translateY(-6px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes sheet-up {
+    from {
+      transform: translateY(16px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes pop {
+    from {
+      transform: scale(0.6);
+      opacity: 0;
+    }
+    to {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+
+  @keyframes shake {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    25% {
+      transform: translateX(-6px);
+    }
+    75% {
+      transform: translateX(6px);
+    }
+  }
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Top-layer discrete entry/exit transitions for native <dialog> and [popover="manual"] toasts. */
+dialog.cassy-sheet,
+[popover].cassy-toast-popover {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-spring);
+  transition-behavior: allow-discrete;
+}
+
+dialog.cassy-sheet[open],
+[popover].cassy-toast-popover:is(:popover-open, .\:popover-open) {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.cassy-sheet[open],
+  [popover].cassy-toast-popover:is(:popover-open, .\:popover-open) {
+    opacity: 0;
+  }
+}
+
+dialog.cassy-sheet::backdrop {
+  background-color: rgb(0 0 0 / 0);
+  transition-property: background-color, display, overlay;
+  transition-duration: 220ms;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.cassy-sheet[open]::backdrop {
+  background-color: rgb(0 0 0 / 0.6);
+}
+
+@starting-style {
+  dialog.cassy-sheet[open]::backdrop {
+    background-color: rgb(0 0 0 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.cassy-sheet {
+    transform: translateY(18px);
+  }
+  dialog.cassy-sheet[open] {
+    transform: translateY(0);
+  }
+  [popover].cassy-toast-popover {
+    transform: translateY(-8px) scale(0.98);
+  }
+  [popover].cassy-toast-popover:is(:popover-open, .\:popover-open) {
+    transform: translateY(0) scale(1);
+  }
+  @starting-style {
+    dialog.cassy-sheet[open] {
+      transform: translateY(18px);
+    }
+    [popover].cassy-toast-popover:is(:popover-open, .\:popover-open) {
+      transform: translateY(-8px) scale(0.98);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.cassy-sheet,
+  dialog.cassy-sheet::backdrop,
+  [popover].cassy-toast-popover {
+    transition-duration: 80ms;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@layer components {
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  background-color: var(--brand-primary);
+  color: var(--brand-on-primary);
+  border: 1px solid var(--brand-primary);
+}
+
+.btn-primary:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--bg-muted);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@keyframes cassy-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.cassy-shimmer {
+  background-color: var(--bg-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn-primary,
+  .btn-secondary {
+    transition:
+      opacity var(--motion-feedback) var(--ease-standard),
+      background-color var(--motion-feedback) var(--ease-standard),
+      transform var(--motion-feedback) var(--ease-standard);
+  }
+  .btn-primary:active:not(:disabled),
+  .btn-secondary:active:not(:disabled) {
+    transform: scale(var(--motion-press-scale));
+  }
+  /* Sheets rise into place when opened; closing stays instant so Back never waits on motion. */
+  dialog.cassy-sheet[open] {
+    transition:
+      transform var(--motion-result) var(--ease-standard),
+      opacity var(--motion-feedback) var(--ease-standard);
+  }
+  @starting-style {
+    dialog.cassy-sheet[open] {
+      transform: translateY(24px);
+      opacity: 0;
+    }
+  }
+  .cassy-shimmer {
+    background-image: linear-gradient(90deg, var(--bg-muted) 25%, var(--bg-surface) 50%, var(--bg-muted) 75%);
+    background-size: 200% 100%;
+    animation: cassy-shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+.input-field {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  padding: 0.55rem 0.75rem;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.input-field:is(:user-invalid, .user-invalid-fallback) {
+  border-color: var(--state-err-fg);
+  background-color: var(--state-err-bg);
+}
+
+.input-field::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.8;
+}
+}

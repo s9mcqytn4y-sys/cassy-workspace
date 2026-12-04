@@ -1,0 +1,81 @@
+{
+  "editor.formatOnSave": true,
+  "editor.tabSize": 2,
+  "files.eol": "\n",
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "[markdown]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "files.trimTrailingWhitespace": false,
+    "files.eol": "\n"
+  },
+  "[powershell]": {
+    "editor.defaultFormatter": "ms-vscode.powershell",
+    "editor.tabSize": 4,
+    "editor.insertSpaces": true,
+    "files.encoding": "utf8",
+    "files.eol": "\n"
+  },
+  "[shellscript]": {
+    "editor.defaultFormatter": "foxundermoon.shell-format",
+    "editor.tabSize": 2,
+    "editor.insertSpaces": true,
+    "files.eol": "\n"
+  },
+  "[json]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[jsonc]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "dotenv.enableAutocloaking": true,
+  "workbench.colorTheme": "Dracula Theme Soft",
+  "markdownlint.config": {
+    "default": true,
+    "MD013": false,
+    "MD033": false,
+    "MD060": false,
+    "MD024": {
+      "siblings_only": true
+    }
+  },
+  "antislop.runOn": "save",
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "tailwindCSS.experimental.classRegex": [
+    ["clsx\\(([^)]*)\\)", "(?:'|\"|`)([^']*)(?:'|\"|`)"]
+  ],
+  "java.jdt.ls.java.home": "C:/Program Files/Java/jdk-17",
+  "java.autobuild.enabled": false,
+  "java.project.importOnFirstTimeStartup": "disabled",
+  "java.import.gradle.java.home": "C:/Program Files/Java/jdk-17",
+  "java.configuration.runtimes": [
+    {
+      "name": "JavaSE-17",
+      "path": "C:/Program Files/Java/jdk-17",
+      "default": true
+    }
+  ],
+  "java.import.gradle.enabled": false,
+  "java.import.gradle.wrapper.enabled": false,
+  "java.import.exclusions": [
+    "**/node_modules/**",
+    "**/.metadata/**",
+    "**/archetype-resources/**",
+    "**/META-INF/maven/**",
+    "**/Worktrees/**",
+    "**/.next/**",
+    "**/build/**",
+    "**/apps/android/**",
+    "**/.settings/**"
+  ],
+  "kotlin.java.home": "C:/Program Files/Java/jdk-17",
+  "kotlin.languageServer.enabled": false,
+  "kotlin.compiler.jvm.target": "17",
+  "android.sdkPath": "C:/Users/Acer/AppData/Local/Android/Sdk",
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/.next": true,
+    "**/.gradle": true,
+    "**/build": true
+  }
+}

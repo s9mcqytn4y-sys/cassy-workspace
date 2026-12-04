@@ -1,0 +1,16 @@
+{
+  "name": "@azuredevid/cassy-client",
+  "version": "2.5.0",
+  "private": true,
+  "description": "Unified Client Monorepo for Cassy by AzureDevID (com.azuredevid.cassy: Web PWA QR Order, Android Jetpack Compose POS, iOS Bridge & Shared Design Tokens)",
+  "packageManager": "pnpm@12.18.0",
+  "scripts": {
+    "dev": "pnpm --filter @azuredevid/cassy-web dev",
+    "build": "pnpm --filter @azuredevid/cassy-web build",
+    "typecheck": "pnpm --filter @azuredevid/cassy-web typecheck",
+    "tokens:verify": "node packages/design-tokens/verify-tokens.mjs",
+    "android:check": "apps\\android\\gradlew.bat -p apps/android help",
+    "android:assemble": "apps\\android\\gradlew.bat -p apps/android assembleDebug",
+    "ios:lint-objc": "powershell -ExecutionPolicy Bypass -File apps/ios/scripts/Verify-ObjCSyntax.ps1"
+  }
+}

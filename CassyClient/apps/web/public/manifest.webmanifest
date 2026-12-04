@@ -1,0 +1,32 @@
+{
+  "id": "com.azuredevid.cassy.order",
+  "name": "Cassy",
+  "short_name": "Cassy",
+  "description": "Pesan dan bayar dari meja gerai lewat kode QR.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F7F5F0",
+  "theme_color": "#17211E",
+  "lang": "id-ID",
+  "icons": [
+    {
+      "src": "/AndroidChrome192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/AndroidChrome512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/MaskableIcon512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
