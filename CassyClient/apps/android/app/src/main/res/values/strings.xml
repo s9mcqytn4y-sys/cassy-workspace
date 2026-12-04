@@ -19,7 +19,7 @@
     <!-- Catalog Grid -->
     <string name="catalog_title">Katalog Menu (%1$d Produk)</string>
     <string name="catalog_source_cdn">Katalog Aktif Gerai</string>
-    <string name="search_placeholder">Cari menu, varian, atau SKU</string>
+    <string name="search_placeholder">Cari menu atau SKU</string>
     <string name="a11y_clear_search">Hapus teks pencarian</string>
     <string name="catalog_loading">Memuat katalog produk...</string>
     <string name="catalog_empty_search">Tidak ada produk yang cocok dengan pencarian \"%1$s\"</string>
