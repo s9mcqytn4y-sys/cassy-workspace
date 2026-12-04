@@ -1,4 +1,8 @@
-﻿# Cassy Client Monorepo
+# Cassy Client Monorepo
+
+## Current decision, 4 December 2026
+
+The approved evolution in `../Docs/Research/CassyEvolutionDecisions.md` supersedes older stack/scope notes: POS core free, paid cloud, Owner-controlled device policy, KMP shared core with native Compose/SwiftUI, Next.js 16 Guest and separate landing. Git and active CI live at the workspace root. Nested `.github/workflows` preserve source history and are not active workflows. Keep money integer, backend-authoritative totals, RLS/BYOK and zero autonomous AI execution in CI.
 
 Single source of agent instructions for this repo. `CLAUDE.md` and `GEMINI.md` import this file. App-specific rules live in `apps/web/AGENTS.md`, `apps/android/AGENTS.md`, and `apps/ios/AGENTS.md`. Global style, Caveman communication, and Karpathy coding rules are inherited from user global configuration.
 
@@ -8,9 +12,11 @@ Client applications for **Cassy by AzureDevID** (F&B POS and QR table ordering, 
 
 | Path | App | Stack |
 |---|---|---|
-| `apps/web` | Guest QR ordering PWA | Next.js 15 App Router, React 19, Tailwind CSS v4, Playwright + axe |
+| `apps/web` | Guest QR ordering PWA | Next.js 16 App Router, React 19, Tailwind CSS v4, Playwright + axe |
+| `apps/landing` | Separate marketing app, development noindex | Next.js 16, Tailwind 4, on-demand Three.js/GSAP, per-instance Zustand |
 | `apps/android` | Cassy POS tablet | Kotlin, Jetpack Compose, Koin, Ktor, DataStore + Tink, Room for offline cache and queue (`com.azuredevid.cassy`) |
-| `apps/ios` | Hardware printer bridge | Objective-C (ARC), no UI |
+| `apps/ios` | Native iOS/iPadOS POS foundation | Swift 6, SwiftUI, Keychain, KMP XCFramework |
+| `packages/shared` | Shared core | Kotlin Multiplatform, Android library + JVM + iOS |
 | `packages/design-tokens` | Master visual tokens | `tokens.json` -> CSS / Kotlin / Compose tokens |
 
 Sibling folders inside `C:\Projects\CassyWorkspace`:

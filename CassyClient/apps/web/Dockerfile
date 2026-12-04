@@ -8,6 +8,7 @@ FROM base AS dependencies
 WORKDIR /app
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/web/package.json ./apps/web/
+COPY apps/landing/package.json ./apps/landing/
 COPY packages/design-tokens/package.json ./packages/design-tokens/
 RUN pnpm install --frozen-lockfile
 

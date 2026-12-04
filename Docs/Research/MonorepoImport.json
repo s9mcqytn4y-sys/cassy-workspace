@@ -1,0 +1,24 @@
+{
+  "production_payments": false,
+  "date": "2026-12-04",
+  "sources": {
+    "Docker": {
+      "imported_tree": "2c097454d2d0cbfdea34684cc3a167cb720e567f",
+      "history_preserved": true,
+      "source_sha": "7f1ff302568bb2de410ff858ecc8b9b70de759d5"
+    },
+    "CassyClient": {
+      "imported_tree": "97c488ffee895fc87173f52f1d1b7565b17c0d4a",
+      "history_preserved": true,
+      "source_sha": "6b9ea2fff17229d36135aa8c7e66b61edd282a2d"
+    },
+    "CassyBackend": {
+      "imported_tree": "c5ff89e0642b22d0e8a834daa87af68f60c1880d",
+      "history_preserved": true,
+      "source_sha": "4690f38cb0b74782847fe2197fa87a4248ccde50"
+    }
+  },
+  "timezone": "Asia/Jakarta",
+  "local_adb": false,
+  "integration_base": "f6947ea686f476ff923f5c845aa91a8d029a8171"
+}

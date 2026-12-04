@@ -1,0 +1,43 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#1F5F52', 'primaryTextColor': '#FFFFFF', 'primaryBorderColor': '#17211E', 'lineColor': '#56605B', 'secondaryColor': '#E9A23B', 'tertiaryColor': '#F7F5F0' }}}%%
+flowchart TB
+    subgraph Clients["Lapisan Klien"]
+        PWA["Guest PWA (Next.js 15 / React 19)"]
+        POS["Android POS & KDS (Kotlin 2.0.21 Compose :app)"]
+        IOS["iOS/iPadOS POS & KDS (Swift 6 + SwiftUI 2026)"]
+    end
+
+    subgraph Edge["Edge & Keamanan"]
+        CF["Cloudflare Tunnel / Pages / R2 CDN"]
+        NGINX["Nginx Reverse Proxy (1.27-alpine)"]
+    end
+
+    subgraph Core["Cassy Core Backend (Go 1.27 + Gin)"]
+        API["Cassy API & Server Quote Engine"]
+        WS["Realtime Hub (/ws + Outbox Relay)"]
+        WRK["Workers (Midtrans Reconcile, Email/WA Outbox)"]
+    end
+
+    subgraph Data["Data & Observability"]
+        PG["PostgreSQL 18 (91 Tabel + RLS cassy_app)"]
+        RD["Redis 8 Sidecar (Rate Limit & Short Link)"]
+        OBS["Grafana Alloy + Prometheus + Loki"]
+    end
+
+    EXT["Midtrans Core API (Lane 1 SaaS & Lane 2 BYOK)"]
+    KLIKIT["Klikit Partner Webhook (Opt-In GoFood/GrabFood/ShopeeFood)"]
+
+    PWA --> CF --> NGINX --> API
+    KLIKIT -->|HMAC-SHA256| NGINX
+    POS --> NGINX
+    IOS --> NGINX
+    POS -.->|WebSocket| WS
+    IOS -.->|WebSocket| WS
+    PWA -.->|WebSocket| WS
+    API --> PG
+    API --> RD
+    WRK --> PG
+    WS --> PG
+    API --> EXT
+    WRK --> EXT
+    NGINX --> OBS
+    API --> OBS

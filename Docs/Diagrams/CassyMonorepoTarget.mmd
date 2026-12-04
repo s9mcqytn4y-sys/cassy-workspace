@@ -1,0 +1,36 @@
+flowchart TB
+  subgraph Repo["Satu Git monorepo Cassy"]
+    subgraph Backend["CassyBackend | modular monolith"]
+      API["Go API | harga dan transaksi otoritatif"]
+      Policy["Device policy, RBAC, audit, idempotency"]
+    end
+    subgraph Clients["CassyClient"]
+      Shared["KMP shared core | kontrak, state, search, Ktor"]
+      Android["Android POS dan station | Compose native"]
+      IOS["iOS dan iPadOS | SwiftUI native + KMP"]
+      Owner["Owner App | kebijakan dan monitoring"]
+      Guest["Guest PWA | QR meja, order, tracking"]
+      Landing["Landing Next 16 | SEO, Three.js, GSAP, Zustand"]
+      Tokens["Design tokens dan identitas Cassy"]
+      Shared --> Android
+      Shared --> IOS
+      Shared --> Owner
+      Tokens --> Android
+      Tokens --> IOS
+      Tokens --> Guest
+      Tokens --> Landing
+    end
+    Infra["Docker | gateway, observability, backup, CI deterministik"]
+  end
+  API --> PG["PostgreSQL 18 | cassy_app dan RLS"]
+  API --> Redis["Redis opsional | koordinasi dan throttling"]
+  API --> R2["R2 | media dan backup terenkripsi"]
+  Android --> API
+  IOS --> API
+  Owner --> Policy
+  Guest --> API
+  Landing --> Public["Public plans dan konten publik"]
+  Android -. "LAN coordinator direncanakan" .-> Stations["KDS, Queue, CFD, Menu Display"]
+  Infra --> API
+  Infra --> Guest
+  Infra --> Landing

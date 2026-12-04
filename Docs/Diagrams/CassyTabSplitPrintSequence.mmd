@@ -1,0 +1,31 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#1F5F52', 'primaryTextColor': '#FFFFFF', 'primaryBorderColor': '#17211E', 'lineColor': '#56605B', 'secondaryColor': '#E9A23B', 'tertiaryColor': '#F7F5F0' }}}%%
+sequenceDiagram
+    autonumber
+    actor Kasir as Kasir (Android POS)
+    participant API as Cassy Go API
+    participant DB as PostgreSQL 18 (RLS)
+    participant PRN as Printer LAN :9100
+
+    Kasir->>API: POST /pos/tabs/{id}/close (strategy full, equal, by_item)
+    API->>DB: store_feature_flags split_bill (bukan full)
+    alt split_bill mati
+        API-->>Kasir: 403 SPLIT_BILL_DISABLED
+    else diizinkan
+        API->>DB: Kunci order, alokasi bagian (lineShare pas ke rupiah)
+        API->>DB: Insert payment_splits + payment_split_items
+        API-->>Kasir: order + splits (items untuk by_item)
+    end
+    loop Setiap bagian
+        Kasir->>API: POST /pos/orders/{id}/payments (split_id)
+        API->>DB: Insert payments, update payment_splits
+        API-->>Kasir: payment + order
+        alt Split by_item
+            Kasir->>PRN: Struk bagian: item milik bagian ini + BAGIAN n DARI N
+        else Split rata
+            Kasir->>PRN: Struk bagian: PESANAN MEJA (DIBAGI RATA) + BAGIAN n DARI N
+        end
+        opt Tagihan lunas (bagian terakhir)
+            Kasir->>PRN: Struk lengkap (footer, copies)
+            Kasir->>PRN: Tiket dapur hanya item belum terkirim (copies stasiun)
+        end
+    end

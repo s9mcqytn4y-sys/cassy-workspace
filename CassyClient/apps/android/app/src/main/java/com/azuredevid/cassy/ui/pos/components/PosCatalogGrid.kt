@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyRow
@@ -53,7 +52,6 @@ import com.azuredevid.cassy.ui.designsystem.CassyDimens
 import com.azuredevid.cassy.ui.designsystem.CassyEmptyState
 import com.azuredevid.cassy.ui.designsystem.CassyErrorBanner
 import com.azuredevid.cassy.ui.designsystem.CassyShimmerBox
-import com.azuredevid.cassy.ui.designsystem.CassyStatusBadge
 import com.azuredevid.cassy.ui.designsystem.CassyTextField
 import com.azuredevid.cassy.ui.designsystem.CassyToastTone
 import com.azuredevid.cassy.ui.theme.statusErrBg
@@ -82,6 +80,7 @@ fun PosCatalogGrid(
 ) {
     val context = LocalContext.current
     val clearSearchDesc = stringResource(R.string.a11y_clear_search)
+    val columns = if (gridWidth < 600.dp) GridCells.Fixed(2) else GridCells.Adaptive(CassyDimens.PosCatalogCardWidth)
 
     Column(
         modifier = modifier
@@ -101,14 +100,10 @@ fun PosCatalogGrid(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            CassyStatusBadge(
-                text = stringResource(R.string.catalog_source_cdn),
-                tone = CassyToastTone.INFO
-            )
         }
 
         CassyTextField(
-            modifier = Modifier.widthIn(max = CassyDimens.SearchFieldMaxWidth),
+            modifier = Modifier.fillMaxWidth(),
             value = searchQuery,
             onValueChange = onSearchQueryChange,
             label = stringResource(R.string.search_placeholder),
@@ -156,8 +151,7 @@ fun PosCatalogGrid(
         when {
             isLoadingCatalog -> {
                 LazyVerticalGrid(
-                    // Fixed card width: a wider screen gets more columns, never wider cards.
-                    columns = GridCells.FixedSize(CassyDimens.PosCatalogCardWidth),
+                    columns = columns,
                     horizontalArrangement = Arrangement.spacedBy(CassyDimens.SpaceMd),
                     verticalArrangement = Arrangement.spacedBy(CassyDimens.SpaceMd),
                     modifier = Modifier.fillMaxSize()
@@ -205,15 +199,14 @@ fun PosCatalogGrid(
                         } else {
                             stringResource(R.string.catalog_empty)
                         },
-                        subtitle = stringResource(R.string.cart_empty_subtitle)
+                        subtitle = stringResource(R.string.catalog_empty_search_subtitle)
                     )
                 }
             }
 
             else -> {
                 LazyVerticalGrid(
-                    // Fixed card width: a wider screen gets more columns, never wider cards.
-                    columns = GridCells.FixedSize(CassyDimens.PosCatalogCardWidth),
+                    columns = columns,
                     horizontalArrangement = Arrangement.spacedBy(CassyDimens.SpaceMd),
                     verticalArrangement = Arrangement.spacedBy(CassyDimens.SpaceMd),
                     modifier = Modifier.fillMaxSize()
@@ -230,23 +223,23 @@ fun PosCatalogGrid(
                         ) {
                             val imageRequest = remember(context, product.imageUrl) {
                                 ImageRequest.Builder(context)
-                                    .data(product.imageUrl?.takeIf { it.isNotBlank() } ?: R.drawable.img_cassy_menu_default)
+                                    .data(product.imageUrl.takeIf { it.isNotBlank() })
                                     .size(256)
                                     .precision(Precision.INEXACT)
-                                    .placeholder(R.drawable.img_cassy_menu_default)
-                                    .error(R.drawable.img_cassy_menu_default)
-                                    .fallback(R.drawable.img_cassy_menu_default)
+                                    .placeholder(R.drawable.ic_catalog_no_photo)
+                                    .error(R.drawable.ic_catalog_no_photo)
+                                    .fallback(R.drawable.ic_catalog_no_photo)
                                     .crossfade(true)
                                     .build()
                             }
                             Box {
                                 AsyncImage(
                                     model = imageRequest,
-                                    contentDescription = product.name,
+                                    contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .aspectRatio(1.15f)
+                                        .aspectRatio(1.5f)
                                         .clip(
                                             RoundedCornerShape(
                                                 topStart = CassyDimens.RadiusCard,
@@ -265,7 +258,11 @@ fun PosCatalogGrid(
                                     modifier = Modifier.align(Alignment.TopStart)
                                 ) {
                                     Text(
-                                        text = product.prepStation.uppercase(),
+                                        text = when (product.prepStation.lowercase()) {
+                                            "bar" -> stringResource(R.string.kds_station_bar)
+                                            "kitchen", "hot_kitchen" -> stringResource(R.string.kds_station_kitchen)
+                                            else -> product.categoryName
+                                        },
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = when (product.prepStation.lowercase()) {
@@ -301,6 +298,7 @@ fun PosCatalogGrid(
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 2,
+                                    minLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(modifier = Modifier.height(CassyDimens.SpaceXxs))
@@ -315,9 +313,13 @@ fun PosCatalogGrid(
                                 )
                                 Spacer(modifier = Modifier.height(CassyDimens.SpaceXxs))
                                 Text(
-                                    text = stringResource(R.string.stock_label, product.stockQuantity),
+                                    text = when {
+                                        !available -> stringResource(R.string.catalog_sold_out_badge)
+                                        product.productType.equals("retail", ignoreCase = true) -> stringResource(R.string.stock_label, product.stockQuantity)
+                                        else -> stringResource(R.string.catalog_status_available)
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (product.stockQuantity < 10) {
+                                    color = if (!available || (product.productType.equals("retail", ignoreCase = true) && product.stockQuantity < 10)) {
                                         statusErrFg()
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant

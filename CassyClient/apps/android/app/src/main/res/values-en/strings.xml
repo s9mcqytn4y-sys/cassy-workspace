@@ -1027,4 +1027,5 @@
     <string name="pos_offline_limit">Offline order limit reached. Connect the device to sync first.</string>
     <string name="pos_offline_queued">Order %1$s saved offline and sent once connected.</string>
     <string name="settings_delete_store_account">Delete store account</string>
+    <string name="shift_banner_active">Shift active</string>
 </resources>

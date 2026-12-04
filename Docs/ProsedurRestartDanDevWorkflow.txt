@@ -1,0 +1,88 @@
+# Prosedur Pasca Restart Laptop & Workflow Pengembangan Cassy POS
+
+File ini berisi panduan cepat pemulihan sistem dan alur kerja pengembangan efisien (3-Layer Architecture) setelah sistem di-restart.
+
+---
+
+## 1. Quick Recovery Pasca Restart Laptop
+
+### Langkah 1: Jalankan Docker Engine
+Pastikan Docker Desktop aktif di Windows.
+
+### Langkah 2: Pilih Mode Kerja (Inner Loop vs Outer Loop)
+
+#### A. Mode Development Cepat (Inner Loop - Rekomendasi Utama)
+Gunakan mode ini untuk coding harian, update fitur, dan debugging cepat tanpa overhead build container:
+1. **Jalankan Database & Cache (Docker)**:
+   ```powershell
+   docker compose -p cassy-demo -f C:\Projects\CassyWorkspace\Docker\Core\DockerComposeDemo.yml up -d postgres redis
+   ```
+2. **Jalankan Backend Go (Host/WSL)**:
+   ```powershell
+   cd C:\Projects\CassyWorkspace\CassyBackend
+   go run ./cmd/api
+   ```
+   *Keuntungan: Kompilasi dan start ulang hanya butuh 1-3 detik.*
+3. **Jalankan Web Next.js PWA (Host)**:
+   ```powershell
+   cd C:\Projects\CassyWorkspace\CassyClient
+   pnpm --filter @azuredevid/cassy-web dev
+   ```
+   *Keuntungan: Fast Refresh langsung aktif, perubahan komponen/halaman instan.*
+
+#### B. Mode Demo / Staging Live (Outer Loop)
+Gunakan mode ini jika ingin mendemonstrasikan sistem ke klien/investor via domain publik (`pos.abbdullaziz.online`):
+```powershell
+docker compose -p cassy-demo -f C:\Projects\CassyWorkspace\Docker\Core\DockerComposeDemo.yml --env-file C:\Projects\CassyWorkspace\Docker\.env.demo up -d
+```
+Verifikasi status seluruh container:
+```powershell
+docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+```
+
+---
+
+## 2. Pengujian Webhook Midtrans di Mesin Lokal
+
+Saat mengembangkan integrasi pembayaran Midtrans di mesin lokal:
+1. **Menggunakan Midtrans Simulator / cURL Manual**:
+   Kirimkan payload simulasi notifikasi transaksi langsung ke endpoint lokal:
+   ```powershell
+   curl.exe -X POST http://localhost:8080/api/v1/payments/midtrans/webhook `
+     -H "Content-Type: application/json" `
+     -d '{"order_id":"TEST-ORD-01","status_code":"200","gross_amount":"50000.00","signature_key":"dummy","transaction_status":"settlement"}'
+   ```
+2. **Menggunakan Tunnel Sementara (Jika butuh trigger Sandbox langsung)**:
+   Jika perlu menerima notifikasi webhook real-time dari portal Midtrans Sandbox ke backend lokal:
+   - Arahkan cloudflared atau tool tunnel ke port `:8080`.
+   - Atau gunakan tunnel demo yang sudah terpasang ke API demo:
+     - `https://api.abbdullaziz.online/api/v1/payments/midtrans/webhook`
+     - `https://pos.abbdullaziz.online/api/v1/payments/midtrans/webhook`
+
+---
+
+## 3. Regenerasi QR Code Meja & Display Antrean
+
+Skrip otomatis menggunakan standar ES6+ asynchronous Node.js (`javascript-pro`):
+```powershell
+node C:\Projects\CassyWorkspace\Scripts\Generate-CassyDemoQrCodes.mjs https://pos.abbdullaziz.online
+```
+Output QR Code tersimpan otomatis di:
+`C:\Users\Acer\OneDrive\Documents\AzureDevId\DemoDebug\QrCodes\`
+- `QrCentralCafeMejaM01.{png,svg}`
+- `QrCentralCafeMejaM02.{png,svg}`
+- `QrCentralCafeMejaM03.{png,svg}`
+- `QrCentralCafeMejaM04.{png,svg}`
+- `QrCentralCafeMejaG01.{png,svg}`
+- `QrCentralCafeMejaVIP01.{png,svg}`
+- `QrCentralCafeQueueDisplay.{png,svg}`
+
+---
+
+## 4. URL Penting, Health Check & Catatan Tunnel
+
+- Guest Order Meja M01: `https://pos.abbdullaziz.online/order/qr_senopati_m01_7f8a9b2c3d4e5f6a7b8c9d01`
+- Guest Order Meja M04: `https://pos.abbdullaziz.online/order/qr_senopati_m04_7f8a9b2c3d4e5f6a7b8c9d04`
+- Antrean Display: `https://pos.abbdullaziz.online/antrean`
+- Midtrans Webhook Live: `https://pos.abbdullaziz.online/api/v1/payments/midtrans/webhook`
+- Catatan Tunnel & Nginx: Pastikan Windows Service `Cloudflared` (`Stop-Service Cloudflared; Set-Service Cloudflared -StartupType Manual`) tidak aktif bersamaan dengan container `cassy-demo-tunnel-1`, dan selalu jalankan `docker compose ... restart nginx tunnel` setelah rebuild container `web` atau `api`.

@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@font-face { font-family: Jakarta; src: url("/fonts/PlusJakartaSans.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+@theme inline {
+  --color-canvas: var(--canvas); --color-surface: var(--surface); --color-muted: var(--muted);
+  --color-ink: var(--ink); --color-subink: var(--subink); --color-pandan: var(--pandan);
+  --color-on-pandan: var(--on-pandan); --color-kunyit: var(--kunyit); --color-line: var(--border);
+}
+body { margin: 0; background: var(--canvas); color: var(--ink); font-family: Jakarta, system-ui, sans-serif; }
+:where(a, button, input):focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+:where(a, button) { min-block-size: 48px; }
+button { cursor: pointer; }
+.skip { position: fixed; left: 16px; top: -100px; padding: 12px; background: var(--surface); z-index: 10; }
+.skip:focus { top: 16px; }
+h1, h2 { text-wrap: balance; }
+input { accent-color: var(--pandan); }

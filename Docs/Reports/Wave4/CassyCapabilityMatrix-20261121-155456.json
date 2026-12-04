@@ -1,0 +1,85 @@
+﻿{
+    "generated_at":  "2026-11-21T15:55:02.7641308+07:00",
+    "target":  "http://127.0.0.1:8088",
+    "store_slug":  "central-cafe",
+    "target_live":  true,
+    "stress":  [
+                   {
+                       "Scenario":  "Health Live",
+                       "Requests":  30,
+                       "Success200":  30,
+                       "Errors5xx":  0,
+                       "OtherNon200":  0,
+                       "P50_ms":  33,
+                       "P95_ms":  102,
+                       "P99_ms":  102,
+                       "Verdict":  "PASS"
+                   },
+                   {
+                       "Scenario":  "Public Catalog Burst",
+                       "Requests":  30,
+                       "Success200":  21,
+                       "Errors5xx":  0,
+                       "OtherNon200":  9,
+                       "P50_ms":  29,
+                       "P95_ms":  50,
+                       "P99_ms":  51,
+                       "Verdict":  "WARN"
+                   },
+                   {
+                       "Scenario":  "Public CMS Burst",
+                       "Requests":  30,
+                       "Success200":  1,
+                       "Errors5xx":  0,
+                       "OtherNon200":  29,
+                       "P50_ms":  43,
+                       "P95_ms":  118,
+                       "P99_ms":  132,
+                       "Verdict":  "WARN"
+                   }
+               ],
+    "pentest":  [
+                    {
+                        "Probe":  "Unauthenticated POS Orders Blocked",
+                        "Method":  "GET",
+                        "HttpStatus":  401,
+                        "LatencyMs":  58,
+                        "Verdict":  "PASS"
+                    },
+                    {
+                        "Probe":  "Unauthenticated Shift Force-Close Blocked",
+                        "Method":  "POST",
+                        "HttpStatus":  401,
+                        "LatencyMs":  89,
+                        "Verdict":  "PASS"
+                    },
+                    {
+                        "Probe":  "Forged Cross-Tenant Display Token Rejected",
+                        "Method":  "GET",
+                        "HttpStatus":  429,
+                        "LatencyMs":  74,
+                        "Verdict":  "FAIL"
+                    },
+                    {
+                        "Probe":  "Midtrans Webhook Tampered Signature Rejected",
+                        "Method":  "POST",
+                        "HttpStatus":  400,
+                        "LatencyMs":  75,
+                        "Verdict":  "PASS"
+                    },
+                    {
+                        "Probe":  "SQL Injection Probe on Store Slug Rejected Cleanly",
+                        "Method":  "GET",
+                        "HttpStatus":  429,
+                        "LatencyMs":  62,
+                        "Verdict":  "FAIL"
+                    },
+                    {
+                        "Probe":  "Path Traversal Probe Rejected Cleanly",
+                        "Method":  "GET",
+                        "HttpStatus":  404,
+                        "LatencyMs":  61,
+                        "Verdict":  "PASS"
+                    }
+                ]
+}

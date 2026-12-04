@@ -9,6 +9,11 @@ public final class PosRegisterViewModel {
     public var serverQuote: ServerQuoteResponse?
     public var isCartSheetPresented = false
     public var errorMessage: String?
+    public var searchQuery = ""
+
+    public var displayedProducts: [CatalogProduct] {
+        products.filter { SharedCatalogSearch.matches(query: searchQuery, fields: [$0.name]) }
+    }
 
     private let apiClient: CassyApiClient
 
@@ -83,6 +88,7 @@ public struct PosRegisterView: View {
             }
             .background(CassyTheme.putihTulang)
             .navigationTitle("Cassy POS")
+            .searchable(text: $viewModel.searchQuery, prompt: "Cari menu")
             .task {
                 await viewModel.loadCatalog()
             }
@@ -95,7 +101,7 @@ public struct PosRegisterView: View {
                 columns: [GridItem(.adaptive(minimum: 160), spacing: 12)],
                 spacing: 12
             ) {
-                ForEach(viewModel.products) { product in
+                ForEach(viewModel.displayedProducts) { product in
                     Button {
                         viewModel.addProduct(product)
                     } label: {

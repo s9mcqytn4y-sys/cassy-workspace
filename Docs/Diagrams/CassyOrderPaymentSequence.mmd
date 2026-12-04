@@ -1,0 +1,73 @@
+%% Approved target design. See Docs/MidtransByokWebhookDesign.md for implementation status.
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#1F5F52', 'primaryTextColor': '#FFFFFF', 'primaryBorderColor': '#17211E', 'lineColor': '#56605B', 'secondaryColor': '#E9A23B', 'tertiaryColor': '#F7F5F0' }}}%%
+sequenceDiagram
+    autonumber
+    actor Guest as Tamu (PWA)
+    participant API as Cassy Go API
+    participant DB as PostgreSQL 18 (RLS)
+    participant MT as Midtrans (BYOK)
+    participant WS as Outbox & WebSocket
+    actor POS as Kasir / KDS (Android)
+
+    opt Invoice platform Lane 1 dan rotasi merchant
+        API->>DB: Simpan invoice dan snapshot kredensial platform terenkripsi (AAD invoice dan tenant)
+        API->>MT: Charge memakai snapshot invoice, di luar transaksi DB
+        Note over API,DB: Rotasi konfigurasi hanya berlaku untuk invoice baru
+        API->>DB: Baca snapshot invoice lama di dalam tenant RLS
+        API->>MT: Retry charge atau GET Status memakai kredensial asal
+        MT-->>API: Callback invoice lama
+        API->>DB: Resolve invoice minimal dan baca snapshot melalui RLS
+        API->>API: Verifikasi dengan secret asal, snapshot hilang atau rusak ditolak
+    end
+
+    opt Pemilik menyiapkan BYOK
+        POS->>API: Simpan kredensial BYOK terenkripsi
+        POS->>API: Uji koneksi merchant
+        API->>MT: Core API credential probe
+        API->>DB: Simpan bukti koneksi setelah probe berhasil
+    end
+
+    Guest->>API: GET /public/qr/{token} (resolve table, hours, features)
+    API->>DB: WithTenantTx(cassy_app): HasOpenShift (RO) + operating_hours + store_feature_flags
+    API-->>Guest: PublicTable + features (P-08)
+
+    Guest->>API: POST /public/stores/{slug}/orders/quote (items + modifiers)
+    API->>DB: WithTenantTx(cassy_app): resolve catalog & tax (int64)
+    DB-->>API: Authoritative Quote + Bayar Sebelum TTL
+    API-->>Guest: Quote Snapshot (harga & subtotal server)
+
+    Guest->>API: POST /public/guest/orders (Idempotency-Key)
+    API->>DB: Insert orders + order_items + outbox_events
+    API-->>Guest: Order Created (unpaid)
+
+    alt P-05 Guest Self-Cancel (unpaid / pending only)
+        Guest->>API: POST /public/guest/orders/{id}/cancel (CSRF + reason?)
+        API->>DB: Cancel pending payments, splits, rounds & release stock
+        WS-->>POS: Push event order.cancelled
+        API-->>Guest: 200 OK (kuota UNPAID_ORDER_LIMIT dibebaskan)
+    else P-06 Split Share Multi-Payment (qris / va / cashier)
+        Guest->>API: POST /public/split-shares/{token}/payments (method, bank?)
+        alt method = qris | va
+            API->>MT: Charge QRIS / Bank Transfer VA (BYOK)
+            MT-->>API: QR String / VA Number + expiry_time
+            API-->>Guest: Payment Pending (QRIS / VA)
+        else method = cashier
+            API->>DB: Set payment_splits.cashier_requested_at = NOW()
+            WS-->>POS: Push event split.cashier_requested
+            API-->>Guest: 200 OK (cashier_requested + instruksi ke kasir)
+        end
+    else Direct Pay (QRIS / VA / E-Wallet)
+        Guest->>API: POST /public/guest/orders/{id}/payments
+        API->>DB: Save merchant and environment on payment attempt
+        API->>MT: Charge QRIS / VA / E-Wallet (BYOK store credential)
+        MT-->>API: QR String / VA + expiry_time
+        API-->>Guest: Payment Pending + Live Countdown
+    end
+
+    MT-->>API: Webhook settlement on tenant callback
+    API->>API: Verify with tenant Signature Secret Key
+    API->>DB: Bind verified tenant and merchant to payment under RLS
+    API->>DB: Update payment PAID + enqueue kds_tickets + outbox_events
+    API->>DB: Catat bukti callback untuk versi kredensial yang lolos verifikasi
+    WS-->>POS: Push event order.paid & kds.ticket.created
+    WS-->>Guest: Push status PAID + tautan Struk (/r/{code})

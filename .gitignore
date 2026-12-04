@@ -13,6 +13,12 @@
 **/.DS_Store
 **/local.properties
 **/DerivedData/
+**/Frameworks/*.xcframework/
+**/.swiftpm/
+**/.build/
+**/*.tsbuildinfo
+**/test-results/
+**/playwright-report/
 **/__pycache__/
 **/*.pyc
 DemoDebug/

@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -20,6 +23,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import com.azuredevid.cassy.R
 import com.azuredevid.cassy.domain.model.KdsAgeLevel
 import com.azuredevid.cassy.domain.model.KdsTicket
@@ -41,6 +45,7 @@ private val tabular = TextStyle(fontFeatureSettings = "tnum")
  * The card border follows the age band so a late ticket stands out even from across the kitchen.
  */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun KdsTicketCard(
     ticket: KdsTicket,
     nowMillis: Long,
@@ -80,24 +85,33 @@ fun KdsTicketCard(
             ) {
                 Text(
                     text = queueLabel,
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.displaySmall.merge(tabular),
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(CassyDimens.SpaceSm),
+                verticalArrangement = Arrangement.spacedBy(CassyDimens.SpaceXs)
+            ) {
                 CassyStatusBadge(
                     text = stringResource(ageLabelRes, ageMinutes),
                     tone = ageTone,
                     icon = Icons.Rounded.Schedule
                 )
+                Text(
+                    text = ticketContext(ticket),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Text(
-                text = ticketContext(ticket),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             if (ticket.latePayment) {
                 CassyStatusBadge(text = stringResource(R.string.kds_late_payment), tone = CassyToastTone.INFO)
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ticket.lines.forEach { line ->
                 Column {
                     Text(

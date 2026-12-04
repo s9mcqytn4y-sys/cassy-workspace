@@ -6,7 +6,7 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "codegen:api": "openapi-typescript ../../../CassyBackend/docs/Api/OpenApi.yaml -o src/types/api.generated.ts",
     "check:copy": "node scripts/CheckHardcodedCopy.mjs",
     "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types src/features/order/cart.test.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --experimental-strip-types src/features/order/store-closed.test.mjs src/features/order/status.test.mjs src/features/order/menu.test.mjs src/features/order/cart-edge.test.mjs && node --experimental-strip-types src/lib/plans.test.mjs",
@@ -16,7 +16,7 @@
   "dependencies": {
     "animejs": "^4.5.0",
     "lucide-react": "^1.73.0",
-    "next": "^15.5.29",
+    "next": "16.5.0",
     "qrcode": "^1.5.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"

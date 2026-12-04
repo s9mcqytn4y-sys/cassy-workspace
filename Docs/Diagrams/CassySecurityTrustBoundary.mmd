@@ -1,0 +1,71 @@
+%% Approved target design. See Docs/MidtransByokWebhookDesign.md for implementation status.
+%% Title: Cassy by AzureDevID - Layered Zero-Trust & Trust-Boundary Security Architecture
+%% Standards: ISO/IEC 27001:2022 Annex A, NIST SP 800-207 (Zero Trust), OWASP ASVS L2 / MASVS L2, ISO/IEC 5807
+%% Scope: Multi-Tenant F&B POS (Go 1.27, PG18 RLS, Next.js 15 PWA, Android Kotlin POS, iOS Bridge, Docker)
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#1F5F52', 'primaryTextColor': '#FFFFFF', 'primaryBorderColor': '#17211E', 'lineColor': '#56605B', 'secondaryColor': '#E9A23B', 'tertiaryColor': '#F7F5F0' }}}%%
+flowchart TB
+    subgraph TB0["TB-0: Untrusted Zone (Public Internet & Store LAN)"]
+        direction LR
+        GUEST(["Guest Browser / PWA"])
+        POS(["Android POS Tablet"])
+        IOS(["iOS Printer Bridge"])
+        MT_EXT(["Midtrans Payment Gateway"])
+    end
+
+    subgraph TB1["TB-1: Edge & Perimeter Boundary (Cloudflare + Nginx)"]
+        CF["Cloudflare Tunnel & WAF\n(QUIC Outbound-Only, 0 Inbound Ports)"]
+        NGX["Nginx 1.27 Reverse Proxy\n(Strict CSP, HSTS, XFO, Rate Limit,\nPublic Catalog Micro-Cache)"]
+        CF --> NGX
+    end
+
+    subgraph TB2["TB-2: Identity, Auth & RBAC Boundary (Go API Middleware)"]
+        AUTH{"JWT / PIN Auth\n& Lockout Check"}
+        RBAC{"RBAC & Store\nBinding Gate"}
+        IDEM["Idempotency-Key &\nReplay Guard"]
+        AUTH -->|Valid| RBAC
+        RBAC -->|Authorized| IDEM
+        AUTH -.->|401 Fail-Closed| REJ(["Reject & Audit Log"])
+        RBAC -.->|403 Fail-Closed| REJ
+    end
+
+    subgraph TB3["TB-3: Financial Integrity & Webhook Boundary (Go Service)"]
+        QUOTE[["Authoritative Server Quote\n(Integer Rupiah int64 Only)"]]
+        HOURS{"Operating Hours &\nOpen Shift Guard"}
+        WH{"Midtrans SHA-512\nVerifier bound to lane and merchant"}
+        SBOX[("SecretBox AES-GCM\n(separate API and signature keys)")]
+        IDEM --> HOURS
+        HOURS -->|Open| QUOTE
+        HOURS -.->|Closed Fail-Closed| REJ
+        NGX --> WH
+        SBOX --- WH
+        HIST["Historical gateway identity guard for status and refund"]
+        WH --> HIST
+    end
+
+    subgraph TB4["TB-4: Multi-Tenant Data Boundary (PostgreSQL 18 + Redis 8)"]
+        ROLE["Role cassy_app\n(NOSUPERUSER, NOBYPASSRLS)"]
+        RLS[("PG18 FORCE RLS\nSET LOCAL app.current_store_id")]
+        LEDGER[("Append-Only Financial Ledgers\nNo-DELETE Triggers + Composite FK")]
+        REDIS[("Redis 8 Sidecar\nSliding Window Rate Limit")]
+        QUOTE --> ROLE --> RLS --> LEDGER
+        WH -->|Verified Settlement| ROLE
+        AUTH --- REDIS
+    end
+
+    subgraph TB5["TB-5: Device Crypto, Supply Chain & Observability Boundary"]
+        direction LR
+        TINK["Android Tink AEAD + Keystore\n(Tokens Only, Zero BYOK Persistence)"]
+        ALLOY["Grafana Alloy + Prometheus\n(Anomaly & Freshness Alerts)"]
+        BKP[("GPG Encrypted R2 Backup\nAutomated Restore Drill")]
+        CI[["Zero-Agentic CI/CD Gates\nGitleaks, Gosec v2.30, Govulncheck,\npnpm audit, Trivy, PG18 RLS"]]
+    end
+
+    GUEST -->|"HTTPS"| CF
+    POS -->|"HTTPS + WSS"| CF
+    IOS -->|"HTTPS + WSS"| CF
+    MT_EXT -->|"Webhook HTTPS"| CF
+    NGX --> AUTH
+    POS --- TINK
+    REJ -.-> ALLOY
+    RLS -.-> BKP
+    CI -.->|"Immutable GHCR Digest"| TB1

@@ -10,7 +10,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.HttpTimeout
+import com.azuredevid.cassy.shared.configureCassyTimeouts
 import io.ktor.client.plugins.auth.Auth
 import io.ktor.client.plugins.auth.providers.BearerTokens
 import io.ktor.client.plugins.auth.providers.bearer
@@ -107,11 +107,7 @@ object CassyHttpClientFactory {
                 json(defaultJson)
             }
 
-            install(HttpTimeout) {
-                connectTimeoutMillis = 10_000L
-                requestTimeoutMillis = 20_000L
-                socketTimeoutMillis = 20_000L
-            }
+            configureCassyTimeouts()
 
             install(HttpCookies) {
                 storage = SessionCookiesStorage(sessionManager)

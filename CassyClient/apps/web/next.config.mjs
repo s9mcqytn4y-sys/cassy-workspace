@@ -4,6 +4,8 @@ const backendInternalUrl = (process.env.BACKEND_INTERNAL_URL || "http://127.0.0.
 const nextConfig = {
   ...(process.env.BUILD_STANDALONE === "true" ? { output: "standalone" } : {}),
   reactStrictMode: true,
+  agentRules: false,
+  experimental: { agentUpgrade: false, cpus: 2 },
   poweredByHeader: false,
   async rewrites() {
     return [
