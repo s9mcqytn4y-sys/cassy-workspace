@@ -1,4 +1,7 @@
-﻿# Arsitektur, SDLC Plan, OpenAPI, Cron Jobs, Infrastruktur, dan Manajemen Risiko
+# Arsitektur, SDLC Plan, OpenAPI, Cron Jobs, Infrastruktur, dan Manajemen Risiko
+
+> Keputusan aktif 4 Desember 2026 untuk evolusi monorepo, KMP dan POS gratis ada di Research/CassyEvolutionDecisions.md dan Research/CassyEvolutionRoadmap.md. Batas stack, scope Owner dan harga pada bagian historis di bawah mengikuti keputusan tersebut; jangan mengubah billing live tanpa tahap entitlement dan bukti shift.
+
 
 Dokumen acuan engineering lintas `CassyBackend`, `CassyClient`, dan `Docker` (2026-2027).
 

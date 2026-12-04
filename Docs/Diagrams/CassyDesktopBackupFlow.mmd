@@ -1,0 +1,10 @@
+flowchart LR
+  Cron["Cron demo yang sudah ada | hourly dan monthly"] --> Wrapper["Adapter backup lokal WSL"]
+  Config["Konfigurasi aman host | tidak diubah atau disalin"] --> Wrapper
+  Wrapper --> Guard["Guard Compose project cassy-demo dan DB cassy_demo"]
+  Guard --> CLI["Docker Desktop CLI | engine harus aktif"]
+  CLI --> PG["PostgreSQL demo | cassy_backup readonly"]
+  PG --> Encrypt["pg_dump | enkripsi GPG dan checksum"]
+  Encrypt --> R2["R2 backup private"]
+  R2 --> Metric["Timestamp sukses atomik | belum berarti SLA produksi"]
+  R2 --> Drill["Restore drill pada DB disposable"]

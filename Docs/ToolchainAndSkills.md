@@ -1,5 +1,8 @@
 # Kurasi Toolchain, Skills (Claude Code & Antigravity), dan MCP Servers
 
+> Keputusan aktif 4 Desember 2026 untuk evolusi monorepo, KMP dan POS gratis ada di Research/CassyEvolutionDecisions.md dan Research/CassyEvolutionRoadmap.md. Batas stack, scope Owner dan harga pada bagian historis di bawah mengikuti keputusan tersebut; jangan mengubah billing live tanpa tahap entitlement dan bukti shift.
+
+
 Hasil audit terhadap **1.764 skill** di `~/.gemini/config/skills`, **54 skill + 35+ plugin** di `~/.claude/`, dan **28 direktori MCP** di `~/.gemini/antigravity/mcp/`. Kebijakan Director: pertahankan seluruh paket di disk tanpa penghapusan destruktif, namun gunakan **Allowlist Terkurasi** berikut agar konteks agen tetap tajam, cepat, dan bebas bloat.
 
 ---

@@ -1,5 +1,8 @@
 # Master PRD: Cassy by AzureDevID (Ekosistem v2.5.0 & Pilot Roadmap)
 
+> Keputusan aktif 4 Desember 2026 untuk evolusi monorepo, KMP dan POS gratis ada di Research/CassyEvolutionDecisions.md dan Research/CassyEvolutionRoadmap.md. Batas stack, scope Owner dan harga pada bagian historis di bawah mengikuti keputusan tersebut; jangan mengubah billing live tanpa tahap entitlement dan bukti shift.
+
+
 **Status:** Disetujui Director via `/grill-me` (2026-11-16)
 **Entitas Hukum:** AzureDevID (KBLI `62019` & `63122`)
 **Bundle & Package ID:** `com.azuredevid.cassy` (`Cassy POS` Operasional) & `com.azuredevid.cassy.manager` (`Cassy Manager` Executive & Back-Office A3)

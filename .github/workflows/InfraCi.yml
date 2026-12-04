@@ -58,6 +58,10 @@ jobs:
         rm -f VpsGateway/.env.vps-gateway
     - name: Validate Postgres init script syntax
       run: sh -n Postgres/InitCassyRoles.sh
+    - name: Validate desktop backup adapter and target guards
+      run: |
+        bash -n Backup/InvokeDesktopBackup.sh
+        bash Test/DesktopBackupGuardTest.sh
     - name: Validate Nginx security headers (Demo & Prod)
       run: |
         set -euo pipefail
