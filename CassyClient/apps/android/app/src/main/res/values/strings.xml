@@ -19,7 +19,7 @@
     <!-- Catalog Grid -->
     <string name="catalog_title">Katalog Menu (%1$d Produk)</string>
     <string name="catalog_source_cdn">Katalog Aktif Gerai</string>
-    <string name="search_placeholder">Cari nama menu atau deskripsi…</string>
+    <string name="search_placeholder">Cari menu, varian, atau SKU</string>
     <string name="a11y_clear_search">Hapus teks pencarian</string>
     <string name="catalog_loading">Memuat katalog produk...</string>
     <string name="catalog_empty_search">Tidak ada produk yang cocok dengan pencarian \"%1$s\"</string>
@@ -161,7 +161,7 @@
     <string name="shift_banner_cashier_label">Kasir: %1$s</string>
     <string name="shift_banner_expected_cash">Estimasi Kas: Rp %1$s</string>
     <string name="shift_banner_cashier_default">Kasir</string>
-    <string name="shift_banner_xreport_btn">X-Report</string>
+    <string name="shift_banner_xreport_btn">Laporan X</string>
     <string name="shift_blind_count_hint">Hitungan buta: sistem memverifikasi selisih kas saat shift ditutup.</string>
     <string name="shift_xreport_title">Bacaan Kas Shift (X-Report)</string>
     <string name="shift_xreport_opening_float">Modal Awal</string>
@@ -1021,4 +1021,5 @@
     <string name="pos_offline_limit">Batas pesanan offline tercapai. Sambungkan perangkat untuk sinkron dulu.</string>
     <string name="pos_offline_queued">Pesanan %1$s disimpan offline dan dikirim saat tersambung.</string>
     <string name="settings_delete_store_account">Hapus akun toko</string>
+    <string name="shift_banner_active">Shift aktif</string>
 </resources>

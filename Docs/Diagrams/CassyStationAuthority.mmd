@@ -1,0 +1,19 @@
+flowchart LR
+  Owner["Owner atau manager berdelegasi"] --> Control["Backend policy authority"]
+  Control --> Policy["Policy versi dan otorisasi perangkat"]
+  Policy --> POS["POS koordinator outlet"]
+  POS --> Station["Station menjalankan role yang diizinkan"]
+  Discover["NSD dan mDNS"] -. "discovery saja" .-> Peer["Identitas peer dan challenge TLS"]
+  Peer --> POS
+  POS --> Approval["Pairing terikat outlet, role, TTL dan nonce"]
+  Approval --> Control
+  Offline["Grant offline yang disiapkan Owner"] -. "verifikasi lokal wajib" .-> Approval
+  POS --> Journal["Journal durable dan event berurutan"]
+  Journal -. "replikasi checkpoint" .-> Standby["Standby yang sudah diotorisasi"]
+  Standby --> Recovery["Pemulihan dengan epoch dan fencing"]
+  Recovery --> Fence["Cloud atau quorum mengesahkan handoff"]
+  Recovery --> Restricted["Tanpa quorum: mode lokal terbatas, tanpa mutasi bill bersama"]
+  Owner --> Request["Minta screen sharing"]
+  Request --> Consent["Station menyetujui melalui consent OS"]
+  Consent -. "TTL, indikator, stop, audit" .-> Owner
+  POS --> Payment["Pembayaran digital hanya melalui backend dan provider online"]

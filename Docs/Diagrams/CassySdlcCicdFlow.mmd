@@ -1,0 +1,30 @@
+%% Title: Cassy by AzureDevID - 2-Stage Zero-Agentic SDLC & CI/CD Quality Gate Flow
+%% Standards: ISO/IEC 5807 Flowchart, ISO/IEC 27001 Secure SDLC
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#1F5F52', 'primaryTextColor': '#FFFFFF', 'primaryBorderColor': '#17211E', 'lineColor': '#56605B', 'secondaryColor': '#E9A23B', 'tertiaryColor': '#F7F5F0' }}}%%
+flowchart LR
+    START(["Branch Pendek\nfeat/*, fix/*, docs/*"]) --> PRE["Local Pre-PR Gate\nInvoke-PrePrGate.ps1"]
+    PRE --> PR["Pull Request ke main"]
+    PR --> CI["GitHub Actions\n(Zero-Agentic Fast PR Gate < 10m)"]
+
+    subgraph Tier1["Tier 1: Blocking Fast PR Gate"]
+        BE[["Go: gitleaks, gofmt, vet, gosec v2.30,\ngovulncheck, -race, PG18 RLS & IDOR"]]
+        WEB[["Web: gitleaks, tokens:verify, tsc,\npnpm audit, unit >=15, Playwright + Axe"]]
+        AND[["Android: testDevDebug (JVM E2E),\nlintDevDebug, bundleProdRelease R8"]]
+        DCK[["Docker: gitleaks, compose config,\nNginx CSP/headers, promtool, Trivy"]]
+    end
+
+    CI --> Tier1
+    Tier1 --> GATE1{"Semua Gate\nHijau?"}
+    GATE1 -.->|Gagal| START
+    GATE1 -->|Lulus + Approval Director| MERGE["Merge ke main"]
+
+    subgraph Tier2["Tier 2: Nightly & Pre-Release Heavy Gate"]
+        PERF[["k6 Load/Stress SLO\n100 VU Peak / 250 VU Spike"]]
+        CHAOS[["Toxiproxy Fault Injection\nLatency, Reset, Printer Drop"]]
+        IMG[["Trivy Container Image Scan\n& R2 Backup Restore Drill"]]
+    end
+
+    MERGE --> Tier2
+    Tier2 --> GATE2{"SLO & Security\nTerpenuhi?"}
+    GATE2 -->|Lulus| GHCR[("Publish Immutable Digest\nke GHCR")]
+    GHCR --> VPS(["VPS Pull Digest +\nmigrate up"])

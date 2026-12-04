@@ -16,7 +16,12 @@ let package = Package(
     targets: [
         .target(
             name: "CassyPOSCore",
+            dependencies: ["CassyShared"],
             path: "Sources/CassyPOS"
+        ),
+        .binaryTarget(
+            name: "CassyShared",
+            path: "Frameworks/CassyShared.xcframework"
         ),
         .testTarget(
             name: "CassyPOSCoreTests",

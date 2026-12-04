@@ -1,0 +1,40 @@
+name: Monorepo / Secrets and Workflow Validation
+'on':
+  push:
+    branches:
+    - main
+  pull_request:
+    branches:
+    - main
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  secrets-and-workflows:
+    name: Secrets / full history and workflow syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: CassyBackend/go.mod
+        cache-dependency-path: CassyBackend/go.sum
+    - name: Gitleaks full imported history
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh release download v8.24.3 --repo gitleaks/gitleaks --pattern 'gitleaks_8.24.3_linux_x64.tar.gz' --pattern 'gitleaks_8.24.3_checksums.txt' --dir "$RUNNER_TEMP"
+        cd "$RUNNER_TEMP"
+        sha256sum --ignore-missing --check gitleaks_8.24.3_checksums.txt
+        tar -xzf gitleaks_8.24.3_linux_x64.tar.gz gitleaks
+        cd "$GITHUB_WORKSPACE"
+        "$RUNNER_TEMP/gitleaks" git --redact
+    - name: Validate active workflow syntax
+      run: |
+        go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.11
+        actionlint -shellcheck= -pyflakes=

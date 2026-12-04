@@ -1,0 +1,25 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#1F5F52', 'primaryTextColor': '#FFFFFF', 'primaryBorderColor': '#17211E', 'lineColor': '#56605B', 'secondaryColor': '#E9A23B', 'tertiaryColor': '#F7F5F0' }}}%%
+sequenceDiagram
+    autonumber
+    actor Kasir as Kasir (Android POS)
+    participant ROOM as Room (antrean offline)
+    participant PRN as Printer LAN :9100
+    participant API as Cassy Go API
+    participant DB as PostgreSQL 18 (RLS)
+
+    Note over Kasir,API: Online: GET /device/catalog menyimpan snapshot (catalog_version, harga, pajak, servis, cash_rounding_step, device_prefix)
+    Kasir->>API: Probe health gagal 2x atau bayar tunai gagal karena jaringan
+    Note over Kasir: Banner "Mode offline: hanya tunai". QRIS, EDC, tab, split, void, refund, tutup shift nonaktif
+    Kasir->>Kasir: Estimasi total dari snapshot (bukan otoritatif)
+    alt Uang kurang, tab, tanpa shift, tanpa harga offline, atau batas OF7 (12 jam / 200 order)
+        Kasir-->>Kasir: Tolak dengan pesan
+    else Diterima
+        Kasir->>ROOM: Simpan order (client_order_id, <prefix>-HHmmss, kasir, shift, catalog_version)
+        Kasir->>PRN: Slip "TUNAI OFFLINE - ANGKA RESMI MENYUSUL"
+    end
+    Note over Kasir,API: Probe health berhasil: kembali online
+    Kasir->>API: POST /device/offline-orders/sync (maks 50 per batch, kredensial perangkat)
+    API->>DB: Cek prefix perangkat, verifier PIN, batas OF7, shift saat order dibuat
+    API->>DB: Re-price dari snapshot catalog_version, catat price_delta, bayar ke shift asal
+    API-->>Kasir: accepted / rejected per client_order_id (idempotent)
+    Kasir->>ROOM: accepted: SYNCED. rejected atau tanpa metadata: FAILED, tetap di perangkat (OF9)

@@ -8,7 +8,6 @@ Prioritas: **T** tinggi (bayar sebelum pilot), **S** sedang (bayar dalam rilis b
 
 | ID | Utang | Prioritas | Pemicu bayar |
 |---|---|---|---|
-| D1 | Image Playwright di CI (`mcr.microsoft.com/playwright:v1.65.0-noble`) diselaraskan manual dengan `@playwright/test` di lockfile. Saat ini cocok (1.65.0) | R | Langkah CI yang membandingkan keduanya, atau saat menaikkan Playwright |
 | D2 | Isi legal dimuat di browser (`LegalView` client component) karena web tidak memanggil `BACKEND_INTERNAL_URL` saat render server | R | Saat SEO halaman legal penting atau saat menambah halaman server lain |
 | D3 | Pesan cadangan `apiFetch` ("Tidak bisa terhubung ke server", "Permintaan gagal") hanya bahasa Indonesia. Sebagian besar pemanggil sudah memetakan ke `t.*` | R | Saat ada pemanggil baru yang menampilkan `err.message` |
 
@@ -16,8 +15,6 @@ Prioritas: **T** tinggi (bayar sebelum pilot), **S** sedang (bayar dalam rilis b
 
 | ID | Utang | Prioritas | Pemicu bayar |
 |---|---|---|---|
-| S1 | Token bearer di path (struk, pelacakan, bagi tagihan) tercatat utuh di access log nginx | S | Sebelum log dikirim ke layanan pihak ketiga: samarkan dengan `map` di `log_format` |
-| S2 | Repo client belum punya pemindai rahasia di CI (backend sudah Gitleaks) | R | Saat ada konfigurasi atau kunci baru di repo client |
 | O2 | Port forwarding localhost Windows ke WSL putus; skrip lokal memakai IP WSL | R | Saat mengganti mesin atau setelah `wsl --shutdown` terjadwal |
 | O3 | Override `next>postcss` di `pnpm-workspace.yaml` karena Next memasang postcss 8.4.31 | R | Hapus saat Next memakai postcss yang sudah ditambal |
 | P2 | Ikon Cassy PNG dibuat dari SVG vault di repo web, belum disimpan balik ke vault | R | Saat Director merapikan aset vault |
@@ -31,3 +28,9 @@ Prioritas: **T** tinggi (bayar sebelum pilot), **S** sedang (bayar dalam rilis b
 | A2 | Endpoint backend `pairing_token` single-use TTL 5 menit sudah tersedia (`POST /api/v1/pos/devices/pairing-token`, `POST /api/v1/pos/devices/pair`, `cassy-backend` PR #148); Android belum memanggil `/pair` dan masih memakai `device_credential` statis | S | Saat layar manajemen perangkat Owner (`A1`) dikerjakan |
 | A4 | Pengujian regresi visual screenshot Android belum memakai Roborazzi di JVM dan masih bergantung pada emulator KVM CI (`android-ui-screenshots.yml`) | R | Setelah screen Release One selesai dan stabil |
 | A5 | Pengaturan pemilik (Midtrans BYOK, brand/CMS, mode layanan, flag toko, layar antrean) dan pengaturan manajer (menu, meja/QR) masih di POS; sejak FL1 W2 hanya pemilik yang melihat tab pemilik, staf lain hanya melihat tab printer. Layar ditandai KDoc `moves to Cassy Manager (A3)` | S | Saat A3 Cassy Manager dibuka (`Docs/PRD/PrdFrontendUxAndLaunch.md` bagian 4) |
+
+## Audit 4 Desember 2026
+
+D1 dan S2 dihapus dari daftar aktif karena workflow sumber sudah membaca versi Playwright dari instalasi lockfile untuk image browser dan menjalankan gitleaks. Workflow aktif monorepo ada di `../../.github/workflows/ClientWebCi.yml`. S1 sudah memiliki map masked_request_uri/masked_http_referer dan log_format pada `../../Docker/Nginx/NginxDemo.conf` dan NginxProd.conf. Verifikasi redaction saat runtime dan kasus query baru tetap diperlukan sebelum perluasan pengiriman log; keberadaan map tidak menjamin seluruh query sensitif telah tertutup.
+
+Scope Owner kini disetujui dan KMP/monorepo mulai disiapkan. A1/A2/A4/A5 tetap terbuka sampai UI, otorisasi, perangkat dan migrasinya terbukti. Lihat `../../Docs/Research/CassyEvolutionRoadmap.md`. Harga dan entitlement lama belum diubah hanya karena arah paket POS gratis disetujui.

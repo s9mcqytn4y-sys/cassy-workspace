@@ -1,42 +1,46 @@
 #!/usr/bin/env bash
-# Starts the Docker test stack (cassy-docker Core/DockerComposeTest.yml) for live e2e jobs.
-# Pins both dependencies so a green client check proves a reproducible candidate.
+# Build backend and infrastructure from the same monorepo checkout as the tested client.
 set -eu
 
-REVISIONS="$(dirname "$0")/../TestStackRevisions.json"
+ROOT="$(git rev-parse --show-toplevel)"
 WORK="${RUNNER_TEMP:-/tmp}/cassy-stack"
-mkdir -p "$WORK"
-
-clone_repo() {
-  repo="$1"
-  dir="$WORK/$2"
-  ref="$(python3 -c 'import json,re,sys; v=json.load(open(sys.argv[1]))[sys.argv[2]]; assert re.fullmatch("[0-9a-f]{40}", v); print(v)' "$REVISIONS" "$3")"
-  echo "$repo @ $ref"
-  git init --quiet "$dir"
-  git -C "$dir" remote add origin "https://github.com/s9mcqytn4y-sys/$repo.git"
-  git -C "$dir" fetch --quiet --depth 1 origin "$ref"
-  git -C "$dir" checkout --quiet --detach FETCH_HEAD
-  test "$(git -C "$dir" rev-parse HEAD)" = "$ref"
+test -f "$ROOT/CassyBackend/go.mod"
+test -f "$ROOT/Docker/Core/DockerComposeTest.yml"
+test -z "$(git -C "$ROOT" status --porcelain --untracked-files=no)" || {
+  echo 'Candidate checkout has tracked changes; commit before running the release gate.' >&2
+  exit 1
 }
+mkdir -p "$WORK"
+for component in Docker CassyBackend; do
+  if [ -e "$WORK/$component" ] || [ -L "$WORK/$component" ]; then
+    test "$(readlink "$WORK/$component")" = "$ROOT/$component" || {
+      echo "Existing test workspace has another $component source." >&2
+      exit 1
+    }
+  else
+    ln -s "$ROOT/$component" "$WORK/$component"
+  fi
+done
 
-clone_repo cassy-docker Docker docker
-clone_repo cassy-backend CassyBackend backend
-
-# Build the pinned source even on main: a mutable GHCR tag cannot identify this candidate.
-docker build --quiet --label "org.opencontainers.image.revision=$ref" -f "$WORK/CassyBackend/deploy/docker/Dockerfile" -t cassy-api:candidate "$WORK/CassyBackend"
+revision="$(git -C "$ROOT" rev-parse HEAD)"
+docker build --quiet --label "org.opencontainers.image.revision=$revision" \
+  -f "$ROOT/CassyBackend/deploy/docker/Dockerfile" -t cassy-api:candidate "$ROOT/CassyBackend"
 export CASSY_API_IMAGE=cassy-api:candidate
-python3 - "$REVISIONS" "$WORK/Candidate.json" "$(docker image inspect --format '{{.Id}}' "$CASSY_API_IMAGE")" "$(git rev-parse HEAD)" <<'PY'
-import json, sys
-candidate = json.load(open(sys.argv[1]))
-candidate.update(api_image_id=sys.argv[3], client_checkout=sys.argv[4])
-with open(sys.argv[2], "w") as output:
-    json.dump(candidate, output, indent=2)
+python3 - "$ROOT" "$WORK/Candidate.json" "$(docker image inspect --format '{{.Id}}' "$CASSY_API_IMAGE")" <<'PY'
+import json, subprocess, sys
+root, output, image = sys.argv[1:]
+def rev(ref):
+    return subprocess.check_output(['git', '-C', root, 'rev-parse', ref], text=True).strip()
+candidate = dict(monorepo_sha=rev('HEAD'), api_image_id=image)
+candidate['component_trees'] = {name: rev('HEAD:' + name) for name in ('CassyBackend', 'CassyClient', 'Docker')}
+with open(output, 'w') as file:
+    json.dump(candidate, file, indent=2)
 print(json.dumps(candidate))
 PY
 
-CASSY_BACKEND_DIR="$WORK/CassyBackend" docker compose -f "$WORK/Docker/Core/DockerComposeTest.yml" up -d --wait --wait-timeout 300
-docker compose -f "$WORK/Docker/Core/DockerComposeTest.yml" ps
+CASSY_BACKEND_DIR="$ROOT/CassyBackend" docker compose -f "$ROOT/Docker/Core/DockerComposeTest.yml" up -d --wait --wait-timeout 300
+docker compose -f "$ROOT/Docker/Core/DockerComposeTest.yml" ps
 curl -fsS http://127.0.0.1:18080/api/v1/health
-echo
+printf '\n'
 curl -fsS http://127.0.0.1:9101/health
-echo
+printf '\n'

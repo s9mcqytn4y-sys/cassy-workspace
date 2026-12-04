@@ -1,0 +1,41 @@
+# Status eksekusi evolusi Cassy
+
+Keputusan: POS inti gratis, cloud berbayar, satu Git monorepo, Cassy tetap sebagai nama. Atas instruksi pengguna, repo menjadi publik setelah audit rahasia isi/riwayat: https://github.com/s9mcqytn4y-sys/cassy-workspace. Main mewajibkan PR dan 12 status checks, termasuk admin; force push dan deletion ditolak. Review dan checks kandidat terakhir: https://github.com/s9mcqytn4y-sys/cassy-workspace/pull/1. Dokumen ini membedakan implementasi fondasi dari roadmap; status CI SHA terakhir selalu dibaca dari checks PR.
+
+## Yang sudah diimplementasikan dan diperiksa lokal
+
+- Riwayat main backend/client/infra diimpor tanpa squash dan tiga source head tetap ancestor. Provenance awal ada di MonorepoImport.json. Sumber asli dan worktree eksperimen dipertahankan.
+- Fondasi KMP :shared benar-benar dipakai untuk search Android dan konfigurasi timeout Ktor. SwiftUI memakai pencarian shared melalui XCFramework. Android tetap Compose/Koin/Keystore/Room, Apple tetap SwiftUI/Keychain dan adapter OS.
+- Kandidat Kotlin 2.3.21, AGP 8.13.2, Gradle 8.14.3, KSP 2.3.10 dan Room 2.8.5: 229 unit test Android, 3 shared JVM test, lint debug dan APK dev/debug lulus. Build memerlukan heap 2 GB dan dua prosesor aktif pada host 8 GB; percobaan heap 1 GB gagal saat DEX, bukan dinyatakan lulus.
+- APK lokal CassyMonorepoad0b8e5.apk: 50.625.824 byte, SHA256 f0b9b4ab986dbcef751f5640dbb4772e59a84e9dc87f3f8184e45c6018517b86, signature v2 dan alignment 16 KB lulus. Source Android/shared sama dengan kandidat CI 6adc230. APK ini dev/debug, belum dipasang pada perangkat fisik.
+- Search POS mendukung kata lintas nama/deskripsi/kategori/varian/SKU, tetap mempertahankan filter kategori dan availability. Header shift memisahkan status/kasir/identitas serta aksi X/mutasi/tutup shift. Foto kosong menggunakan artwork netral; produk prepared tidak lagi ditampilkan seolah stok retail nol.
+- Grid katalog menyesuaikan panel, KDS memakai tab status pada layar sempit dan tiga kolom pada panel lebar. Nomor antrean dan umur tidak berebut satu baris. Belum ada klaim hasil manual Android/printer nyata.
+- Guest dan landing memakai Next 16.5.0/Tailwind 4.3.5, build produksi keduanya lulus. Landing memiliki 7 tes Chromium lulus: reflow/axe pada empat lebar, keyboard, isolasi state pengunjung, SSR tanpa JS dan WebGL fallback. Library Three.js/GSAP/Zustand hanya dipasang pada landing.
+- PWA Chromium lokal: 76 lulus dan 4 skip bersyarat, bukan 80 lulus. Rangkaian CI Chromium/WebKit dijalankan terpisah. Unit, typecheck, copy, token, audit dependency dan actionlint lulus. Marketing copy kini terpisah dari provider bahasa Guest; animasi kecil memakai API browser; kode pembayaran/split dimuat saat diperlukan.
+- Root CI memakai checkout yang sama untuk backend, infra dan klien, dengan root SHA dan component tree hashes di Candidate.json. Secret scan riwayat dipusatkan, deployment/publish otomatis belum diaktifkan.
+- Backup cron lokal dan restore R2 hasil pemicu cron sudah terbukti, lihat CassyDesktopBackupRunbook.md. Ini menutup masalah path/database/scheduler demo yang diperiksa, bukan gate produksi.
+- Konsep ikon POS/Owner tersedia sebagai SVG; belum dipasang menjadi ikon live. Draft privasi masih internal. Modern Web Guidance resmi sudah dipasang; Context7/Cloudflare docs dipakai dan akun Figma terverifikasi, tanpa mengubah file desain Figma.
+
+## Bukti CI yang sudah tersedia dan koreksi selama migrasi
+
+Pada SHA 6adc230, build native KMP untuk iosArm64/iosSimulatorArm64/iosX64 dan Swift Package SwiftUI benar-benar lulus di macOS/Xcode. Backend format/vet/security/tests/build, PostgreSQL18/RLS/seed/restore stand-in, Android lint/R8 dan infra juga lulus. Lihat checks PR untuk hasil SHA setelah perbaikan terakhir.
+
+Kegagalan awal SDK Apple berasal dari setup-android v3 yang meminta paket tools yang sudah dihapus; diperbaiki dengan v4 dan paket eksplisit. Emulator CI sempat tidak dapat membuat userdata karena ruang disk tersisa 4,9 GB sedangkan profile meminta 7,3 GB; workflow menyediakan ruang runner dan membatasi partisi AVD, tanpa menurunkan tes. Lighthouse Guest sempat berada di bawah 85 akibat eksekusi JavaScript; optimasi bundle disertakan dan threshold tidak diturunkan. Hasil Lighthouse/emulator pada SHA akhir harus berasal dari run nyata, bukan disimpulkan dari perbaikan kode.
+
+## Yang belum selesai
+
+Owner App lengkap, enrollment/authorization station, grant offline, TLS peer identity, WS resume protocol, fencing/failover LAN dan screen sharing masih roadmap. NSD server discovery yang sudah ada bukan bukti seluruh pairing station berjalan. UI iOS yang dapat dikompilasi bukan aplikasi App Store lengkap atau bukti perangkat Apple.
+
+Monorepo integrasi belum menggantikan folder source lama atau image demo publik. Cutover editor/worktree, GHCR permissions, publisher dan DNS/redirect marketing perlu diselesaikan setelah kandidat green. Jangan menghapus linked worktree pengguna atau archive repo lama hanya karena impor selesai.
+
+Nama MyCaffe pada Docker berasal dari engine native WSL lama: delapan container yang sudah stopped, tiga network dan puluhan image historis. Container/network dipindahkan ke nama CassyLegacy dan image diberi alias archive Cassy. Volume serta image content tetap dipertahankan; tidak ada container lama dinyalakan. Enam container demo aktif pada Docker Desktop tetap healthy. Alias DNS/role SQL dan metadata digest historis dapat menyimpan identifier lama untuk kompatibilitas, tanpa dipakai sebagai brand atau nama stack aktif.
+
+Menu 100/250 VU satu IP tetap dibatasi throttle; pilot memakai 50 tamu. Refund provider sandbox berhasil masih menunggu kondisi saldo merchant. Android/printer fisik, migration cache pada perangkat lama, satu shift nyata dan produksi tetap gate terpisah. Tidak ada ADB lokal, transaksi produksi atau penggantian billing live pada pekerjaan ini.
+
+## Dokumen kerja
+
+- CassyEvolutionRoadmap.md: tahapan, ownership, arsitektur, LAN/security, pricing, subdomain, SEO/GEO, TPS/ISO, BI dan infrastruktur.
+- CassyFundamentalsRoadmap.md: 24 konsep dipetakan ke bukti dan latihan, bukan klaim pengguna sudah menguasai semuanya.
+- CassyBrandRefresh.md dan SVG concepts: arah identitas dan spesifikasi penerimaan visual.
+- CassyPrivacyPolicyDraft.md: draft review dengan fakta legal/retensi/processor yang harus dilengkapi sebelum publish.
+- PilotGateStatus.md: baseline pilot lama. Keberhasilannya tidak otomatis diwariskan ke semua perubahan baru.

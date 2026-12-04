@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
@@ -17,6 +18,8 @@ import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.azuredevid.cassy.R
 import com.azuredevid.cassy.domain.model.Shift
@@ -58,11 +62,6 @@ fun ShiftStatusBanner(
 
     if (isShiftOpen && currentShift != null) {
         val okFg = statusOkFg()
-        val shortId = if (currentShift.id.length > 6) {
-            currentShift.id.take(6).uppercase()
-        } else {
-            currentShift.id.uppercase()
-        }
         val cashierName = currentShift.openedByName.ifBlank {
             stringResource(R.string.shift_banner_cashier_default)
         }
@@ -71,8 +70,8 @@ fun ShiftStatusBanner(
                 .fillMaxWidth()
                 .padding(horizontal = CassyDimens.SpaceMd, vertical = CassyDimens.SpaceXs),
             shape = RoundedCornerShape(CassyDimens.RadiusCard),
-            color = statusOkBg(),
-            border = BorderStroke(1.dp, okFg.copy(alpha = 0.28f))
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Column(
                 modifier = Modifier
@@ -86,7 +85,7 @@ fun ShiftStatusBanner(
                     verticalArrangement = Arrangement.spacedBy(CassyDimens.SpaceXs)
                 ) {
                     CassyStatusBadge(
-                        text = stringResource(R.string.shift_banner_id_format, shortId),
+                        text = stringResource(R.string.shift_banner_active),
                         tone = CassyToastTone.SUCCESS,
                         icon = Icons.Rounded.AccountBalanceWallet
                     )
@@ -97,6 +96,13 @@ fun ShiftStatusBanner(
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                             color = okFg
+                        )
+                        Text(
+                            text = currentShift.id,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         if (currentShift.expectedCash != null) {
                             Text(
@@ -116,12 +122,6 @@ fun ShiftStatusBanner(
                     verticalArrangement = Arrangement.spacedBy(CassyDimens.SpaceXs)
                 ) {
                     CassySecondaryButton(
-                        text = stringResource(R.string.shift_banner_calendar_btn),
-                        onClick = onAddShiftToCalendarClick,
-                        icon = Icons.Rounded.Event,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    )
-                    CassySecondaryButton(
                         text = stringResource(R.string.shift_banner_xreport_btn),
                         onClick = onXReportClick,
                         icon = Icons.AutoMirrored.Rounded.ReceiptLong,
@@ -137,6 +137,15 @@ fun ShiftStatusBanner(
                         text = stringResource(R.string.shift_banner_close_btn),
                         onClick = onCloseShiftClick
                     )
+                    IconButton(
+                        onClick = onAddShiftToCalendarClick,
+                        modifier = Modifier.defaultMinSize(
+                            minWidth = CassyDimens.TouchTargetMin,
+                            minHeight = CassyDimens.TouchTargetMin
+                        )
+                    ) {
+                        Icon(Icons.Rounded.Event, contentDescription = stringResource(R.string.shift_banner_calendar_btn))
+                    }
                 }
             }
         }

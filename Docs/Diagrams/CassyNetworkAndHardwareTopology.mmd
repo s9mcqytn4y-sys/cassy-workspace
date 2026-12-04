@@ -1,0 +1,48 @@
+%% Title: Cassy by AzureDevID - Network & Hardware Topology
+%% Standards: ISO/IEC 5807 Flowchart, C4 Deployment View
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#1F5F52', 'primaryTextColor': '#FFFFFF', 'primaryBorderColor': '#17211E', 'lineColor': '#56605B', 'secondaryColor': '#E9A23B', 'tertiaryColor': '#F7F5F0' }}}%%
+flowchart TB
+    subgraph Internet["Edge, DNS & CDN (Cloudflare)"]
+        DNS["DNS (cassy.id / pos.abbdullaziz.online / api.abbdullaziz.online)"]
+        CDN["Cloudflare R2 CDN (WebP Menu & Brand Assets)"]
+        TUN["Cloudflare Tunnel (QUIC Outbound-Only, 0 Open Inbound Ports)"]
+    end
+
+    subgraph VpsDocker["Docker Internal Networks (Nginx 1.27.5 + Go 1.27)"]
+        NGX["Nginx Reverse Proxy (:80 Internal, Rate Limit, CSP, Token Redaction, Micro-cache Menu)"]
+        API["Cassy Go API (:8080, Server Quote & Outbox)"]
+        WSH["WebSocket Realtime Hub (/ws + Single-Use Ticket)"]
+        DB["PostgreSQL 18 (172.29.20.0/24 CassyDataNet, RLS cassy_app)"]
+        RD["Redis 8 Sidecar (Sliding Window Rate Limit)"]
+    end
+
+    subgraph StoreLan["Jaringan LAN Gerai F&B (MikroTik / Router Wi-Fi)"]
+        POS["Tablet Cassy POS (Android Kotlin 2.0.21 / iPadOS Swift 6)"]
+        KDS["Layar Dapur KDS (Barista & Hot Kitchen)"]
+        QTV["TV Antrean (/antrean Display Token)"]
+        PRN_LAN["Printer Thermal Kasir & Dapur (Ethernet LAN TCP:9100)"]
+        PRN_BT["Printer Thermal Mobile (Bluetooth SPP / USB OTG)"]
+        DRW["Laci Kasir RJ11 (Pulse 0x1B 0x70 0x00 0x19 0xFA via Printer)"]
+        AGT["Print Agent LAN (cmd/print-agent, token per printer)"]
+        PRN_LBL["Printer Label Cup TSPL (50x30 mm, TCP:9100)"]
+    end
+
+    subgraph OwnerRemote["Jaringan Eksternal (Owner & Tamu)"]
+        GUEST["HP Tamu Meja (Guest QR PWA)"]
+        MGR["Cassy Manager (Native Android & iOS/iPadOS Executive App)"]
+    end
+
+    GUEST --> DNS --> TUN --> NGX
+    MGR --> DNS
+    POS -->|"HTTPS + WSS"| TUN
+    KDS -->|"WSS /ws"| TUN
+    QTV -->|"WSS /ws"| TUN
+    NGX --> API
+    NGX --> WSH
+    API --> DB
+    API --> RD
+    POS -->|"Raw ESC/POS TCP:9100"| PRN_LAN
+    POS -->|"SPP / Bulk Transfer"| PRN_BT
+    PRN_LAN -->|"RJ11 24V Kick"| DRW
+    AGT -->|"HTTPS claim/ack /print-agent/jobs"| TUN
+    AGT -->|"TSPL TCP:9100"| PRN_LBL

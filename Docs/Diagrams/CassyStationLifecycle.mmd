@@ -1,0 +1,20 @@
+stateDiagram-v2
+  [*] --> Unpaired
+  Unpaired --> Discovered: mDNS menemukan peer
+  Discovered --> AwaitingAuthorization: challenge identitas valid
+  Discovered --> Blocked: fingerprint atau protokol tidak cocok
+  AwaitingAuthorization --> Bound: backend mengesahkan Owner policy
+  AwaitingAuthorization --> Bound: grant offline tervalidasi dan belum dipakai
+  AwaitingAuthorization --> AuthorizationRequired: cloud putus dan grant tidak tersedia
+  Bound --> RoleReady: role dan outlet cocok
+  RoleReady --> OfflineCached: cloud putus, policy lokal masih berlaku
+  OfflineCached --> Reconciling: cloud tersambung
+  Reconciling --> RoleReady: event diakui dan konflik selesai
+  RoleReady --> Revoked: revocation diterima
+  OfflineCached --> MainLost: koordinator tidak tersedia
+  MainLost --> Recovering: checkpoint dan calon standby tersedia
+  Recovering --> RoleReady: fencing dan handoff disahkan
+  Recovering --> RestrictedLocal: tidak ada cloud atau quorum
+  RestrictedLocal --> Reconciling: otoritas tersedia kembali
+  Blocked --> Unpaired: pairing dibatalkan
+  Revoked --> Unpaired: perangkat dihapus Owner

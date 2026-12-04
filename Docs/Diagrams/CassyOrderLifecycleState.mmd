@@ -1,0 +1,22 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#1F5F52', 'primaryTextColor': '#FFFFFF', 'primaryBorderColor': '#17211E', 'lineColor': '#56605B', 'secondaryColor': '#E9A23B', 'tertiaryColor': '#F7F5F0' }}}%%
+stateDiagram-v2
+    [*] --> DRAFT : Keranjang Guest / POS
+    DRAFT --> PENDING_PAYMENT : Submit Order + Server Quote
+    PENDING_PAYMENT --> QUEUED : Pembayaran Lunas (Ada Stasiun KDS)
+    PENDING_PAYMENT --> READY : Pembayaran Lunas (0 Tiket KDS / Siap Saji)
+    PENDING_PAYMENT --> EXPIRED : Lewat Batas Bayar Sebelum
+    PENDING_PAYMENT --> CANCELLED : Dibatalkan Sebelum Bayar
+
+    QUEUED --> PREPARING : Mulai Diolah di KDS
+    PREPARING --> READY : Selesai di Dapur / Barista
+    QUEUED --> SERVED : Tandai Diserahkan di POS (Non-KDS)
+    READY --> SERVED : Disajikan KDS / Tandai Diserahkan POS
+    SERVED --> COMPLETED : Sesi Meja Ditutup / Selesai
+
+    QUEUED --> VOIDED : Void (Approval Owner / PIN)
+    SERVED --> REFUNDED : Refund Parsial atau Penuh
+    COMPLETED --> REFUNDED : Refund Parsial atau Penuh
+    EXPIRED --> [*]
+    CANCELLED --> [*]
+    VOIDED --> [*]
+    REFUNDED --> [*]

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { animate } from "animejs";
+import dynamic from "next/dynamic";
 import { ShoppingBag } from "lucide-react";
 import { MenuSkeleton } from "@/components/MenuSkeleton";
 import { Notices } from "@/components/Toast";
@@ -14,7 +14,6 @@ import { CartSheet } from "./CartSheet";
 import { CategoryNav, sectionId } from "./CategoryNav";
 import { GuestOrdersSheet } from "./GuestOrdersSheet";
 import { menuSections } from "./menu";
-import { PaymentView } from "./PaymentView";
 import { defaultVariant, ProductCard, ProductRow } from "./MenuItems";
 import { ProductOptionsSheet } from "./ProductOptionsSheet";
 import { moneyTaken, orderPhase, writeActiveOrder } from "./status";
@@ -26,7 +25,6 @@ import {
   type ServiceMode,
   type SplitMode
 } from "./types";
-import { SplitView } from "./SplitView";
 import { CallWaiter } from "./CallWaiter";
 import { StoreHeader } from "./StoreHeader";
 import { StoreClosedBanner } from "./StoreClosedBanner";
@@ -34,6 +32,9 @@ import { ActiveOrderMonitorBanner } from "./ActiveOrderMonitorBanner";
 import { useCartPersistence, useOnlineStatus, useOrderBell } from "./hooks";
 import { useOrderCheckout } from "./useOrderCheckout";
 import { useOrderData, useOrderProgress, useQuote } from "./useOrderData";
+
+const PaymentView = dynamic(() => import("./PaymentView").then((module) => module.PaymentView));
+const SplitView = dynamic(() => import("./SplitView").then((module) => module.SplitView));
 
 export function OrderApp({ token }: { token: string }) {
   const { t, locale, setHidePoweredBy } = useLocale();
@@ -198,11 +199,13 @@ export function OrderApp({ token }: { token: string }) {
     const increased = itemCount > prevItemCount.current;
     prevItemCount.current = itemCount;
     if (!increased || typeof window === "undefined" || !window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
-    animate("[data-cart-cta]", {
-      scale: [0.97, 1],
-      duration: 150, // --motion-feedback (tokens.json motion.feedbackMs)
-      ease: "outQuad"
-    });
+    const animations = Array.from(document.querySelectorAll<HTMLElement>("[data-cart-cta]")).map((element) =>
+      element.animate([{ transform: "scale(0.97)" }, { transform: "scale(1)" }], {
+        duration: 150, // tokens.json motion.feedbackMs
+        easing: "cubic-bezier(0.25, 0.46, 0.45, 0.94)"
+      })
+    );
+    return () => animations.forEach((animation) => animation.cancel());
   }, [itemCount]);
 
   useEffect(() => {

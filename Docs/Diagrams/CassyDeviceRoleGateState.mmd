@@ -1,0 +1,15 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#1F5F52', 'primaryTextColor': '#FFFFFF', 'primaryBorderColor': '#17211E', 'lineColor': '#56605B', 'secondaryColor': '#E9A23B', 'tertiaryColor': '#F7F5F0' }}}%%
+stateDiagram-v2
+    [*] --> Kasir : Pairing selesai (peran default pos)
+    Kasir --> CekPeran : Aplikasi ke depan / sesi baru
+    CekPeran --> Kasir : GET /device/catalog role pos atau backoffice
+    CekPeran --> Ditahan : role kds dan shift terbuka atau order offline belum sinkron
+    CekPeran --> KDS : role kds dan tidak ada yang ditahan
+    Ditahan --> Ditahan : Cek ulang tiap 60 detik
+    Ditahan --> KDS : Shift ditutup dan order tersinkron
+    KDS --> CekPeran : Aplikasi ke depan
+    KDS --> Kasir : Owner ubah peran ke pos
+    note right of Ditahan
+        Banner peringatan di layar kasir.
+        Flag split_bill ikut dibaca dari profil yang sama.
+    end note

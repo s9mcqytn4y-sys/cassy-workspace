@@ -1,5 +1,7 @@
 # Cassy iOS / iPadOS POS (Swift 6 + SwiftUI 2026)
 
+Keputusan pengguna 4 Desember 2026: KMP shared core dengan UI SwiftUI native. Package.swift memakai Frameworks/CassyShared.xcframework yang dibangun dari ../../packages/shared melalui Gradle di ../android. Jalankan :shared:assembleCassySharedReleaseXCFramework pada macOS dahulu; hasil build diabaikan Git. Android/JVM pada Windows bukan bukti native Apple lulus. Root workflow ClientIosCi.yml memverifikasi keduanya. Keychain, Bonjour, lifecycle, izin dan hardware tetap adapter Apple.
+
 > Keputusan Arsitektur: `MyCaffeHardwareBridge` (Objective-C) telah dibatalkan dan digantikan oleh aplikasi native **iOS/iPadOS POS penuh** memakai **Swift 6**, **SwiftUI**, dan **iOS 18+**.
 
 ## Aturan Non-Negosiasi iOS

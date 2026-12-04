@@ -12,6 +12,8 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "mycaffe-android-pos"
+rootProject.name = "CassyClients"
 include(":app")
+include(":shared")
+project(":shared").projectDir = file("../../packages/shared")
 

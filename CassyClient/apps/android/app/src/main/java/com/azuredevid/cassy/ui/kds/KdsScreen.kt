@@ -3,7 +3,7 @@ package com.azuredevid.cassy.ui.kds
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,17 +21,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.azuredevid.cassy.R
 import com.azuredevid.cassy.domain.model.KdsTicket
@@ -139,22 +145,44 @@ fun KdsScreen(
                 )
                 return@Column
             }
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(CassyDimens.SpaceLg)
-            ) {
-                listOf(
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val columns = listOf(
                     KdsTicketStatus.QUEUED to R.string.kds_column_queued,
                     KdsTicketStatus.PREPARING to R.string.kds_column_preparing,
                     KdsTicketStatus.READY to R.string.kds_column_ready
-                ).forEach { (status, titleRes) ->
-                    KdsColumn(
-                        title = stringResource(titleRes),
-                        tickets = state.ticketsIn(status),
-                        state = state,
-                        onBump = viewModel::bump,
-                        onRecall = viewModel::recall
-                    )
+                )
+                if (maxWidth < 840.dp) {
+                    var selectedColumn by rememberSaveable { mutableIntStateOf(0) }
+                    Column(verticalArrangement = Arrangement.spacedBy(CassyDimens.SpaceMd)) {
+                        ScrollableTabRow(selectedTabIndex = selectedColumn, edgePadding = 0.dp) {
+                            columns.forEachIndexed { index, (status, titleRes) ->
+                                Tab(
+                                    selected = selectedColumn == index,
+                                    onClick = { selectedColumn = index },
+                                    text = { Text(stringResource(R.string.kds_column_title, stringResource(titleRes), state.ticketsIn(status).size)) }
+                                )
+                            }
+                        }
+                        val (status, titleRes) = columns[selectedColumn]
+                        KdsColumn(
+                            title = stringResource(titleRes), tickets = state.ticketsIn(status),
+                            state = state, onBump = viewModel::bump, onRecall = viewModel::recall,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(CassyDimens.SpaceLg)
+                    ) {
+                        columns.forEach { (status, titleRes) ->
+                            KdsColumn(
+                                title = stringResource(titleRes), tickets = state.ticketsIn(status),
+                                state = state, onBump = viewModel::bump, onRecall = viewModel::recall,
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -162,17 +190,16 @@ fun KdsScreen(
 }
 
 @Composable
-private fun RowScope.KdsColumn(
+private fun KdsColumn(
     title: String,
     tickets: List<KdsTicket>,
     state: KdsUiState,
     onBump: (String) -> Unit,
-    onRecall: (String) -> Unit
+    onRecall: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight(),
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(CassyDimens.SpaceSm)
     ) {
         Text(

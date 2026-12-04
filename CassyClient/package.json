@@ -6,6 +6,8 @@
   "packageManager": "pnpm@12.18.0",
   "scripts": {
     "dev": "pnpm --filter @azuredevid/cassy-web dev",
+    "dev:landing": "pnpm --filter @azuredevid/cassy-landing dev",
+    "build:landing": "pnpm --filter @azuredevid/cassy-landing build",
     "build": "pnpm --filter @azuredevid/cassy-web build",
     "typecheck": "pnpm --filter @azuredevid/cassy-web typecheck",
     "tokens:verify": "node packages/design-tokens/verify-tokens.mjs",

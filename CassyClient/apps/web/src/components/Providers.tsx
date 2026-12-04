@@ -1,9 +1,9 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { MESSAGES, type Messages } from "@/lib/messages";
+import { GUEST_MESSAGES, type Messages } from "@/lib/messages.guest";
 
-export type AppLocale = keyof typeof MESSAGES;
+export type AppLocale = keyof typeof GUEST_MESSAGES;
 
 const STORAGE_KEY = "cassy_locale";
 
@@ -17,7 +17,7 @@ interface LocaleContextValue {
 
 const LocaleContext = createContext<LocaleContextValue>({
   locale: "id-ID",
-  t: MESSAGES["id-ID"],
+  t: GUEST_MESSAGES["id-ID"],
   toggleLocale: () => undefined,
   hidePoweredBy: false,
   setHidePoweredBy: () => undefined
@@ -42,7 +42,7 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(
     () => ({
       locale,
-      t: MESSAGES[locale],
+      t: GUEST_MESSAGES[locale],
       toggleLocale: () => {
         const next: AppLocale = locale === "id-ID" ? "en-US" : "id-ID";
         setLocale(next);

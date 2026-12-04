@@ -1,0 +1,59 @@
+%% Approved target design. See Docs/MidtransByokWebhookDesign.md for implementation status.
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#1F5F52', 'primaryTextColor': '#FFFFFF', 'primaryBorderColor': '#17211E', 'lineColor': '#56605B', 'secondaryColor': '#E9A23B', 'tertiaryColor': '#F7F5F0' }}}%%
+erDiagram
+    stores ||--o{ users : "memiliki staf"
+    stores ||--o{ store_settings : "pajak & mode QR"
+    payments {
+        varchar gateway_credential_kind
+        varchar gateway_merchant_id
+        varchar gateway_environment
+    }
+    stores ||--o{ store_payment_credentials : "BYOK Midtrans AEAD"
+    store_payment_credentials {
+        uuid store_id PK
+        bytea server_key_ciphertext
+        bytea signature_secret_key_ciphertext "nullable for legacy credentials"
+        smallint key_version "changes with gateway credentials"
+        timestamptz connection_verified_at "successful API credential probe"
+        timestamptz webhook_verified_at "accepted callback for current credential version"
+    }
+    stores ||--o{ categories : "kategori menu"
+    categories ||--o{ products : "berisi produk"
+    products ||--o{ product_variants : "varian"
+    products ||--o{ product_modifier_groups : "peta grup"
+    products ||--o{ product_recommendations : "smart pairing"
+    modifier_groups ||--o{ modifier_options : "opsi"
+    stores ||--o{ kitchen_station_configs : "prep time stasiun KDS"
+    stores ||--o{ tables : "meja & QR hash"
+    tables ||--o{ table_sessions : "sesi meja"
+    table_sessions ||--o{ guest_sessions : "perangkat tamu"
+    stores ||--o{ orders : "order server-authoritative"
+    orders ||--o{ order_items : "snapshot item"
+    order_items ||--o{ order_item_options : "snapshot modifier"
+    orders ||--o{ payment_splits : "split bill"
+    payment_splits ||--o{ payments : "ledger append-only"
+    payment_splits ||--o{ payment_split_items : "unit per orang (by_item)"
+    order_items ||--o{ payment_split_items : "dialokasikan ke bagian"
+    payment_splits ||--o{ guest_split_shares : "tautan bayar tamu"
+    orders ||--o{ kds_tickets : "tiket dapur"
+    orders ||--o{ receipt_tokens : "struk publik 90 hari"
+    stores ||--o{ shifts : "shift kasir"
+    shifts ||--o{ cash_drawers : "laci kas"
+    stores ||--o{ outbox_events : "relay WebSocket"
+    stores ||--o{ devices : "peran pos, kds, backoffice"
+    stores ||--o{ display_tokens : "layar antrean TV"
+    stores ||--o{ printers : "transport_type, lan_address, bluetooth_mac, copies, footer"
+    printers ||--o{ print_jobs : "antrean agen cetak"
+    stores ||--o{ store_feature_flags : "split_bill, call_waiter, kds, guest_v4"
+    stores ||--o{ promotions : "persen, nominal, happy hour, kuota"
+    stores ||--o{ sales_channels : "GoFood, GrabFood, ShopeeFood"
+    sales_channels ||--o{ channel_prices : "harga per varian kanal"
+    stores ||--o{ klikit_webhook_inbox : "webhook agregator HMAC-SHA256"
+    stores ||--o{ approval_requests : "void, diskon, refund"
+    platform_invoices {
+        uuid id PK
+        uuid store_id FK
+        string provider_environment
+        bytes gateway_credentials_ciphertext "AAD invoice dan tenant; tidak diekspos API"
+    }
+    platform_tenant_registry ||--o{ platform_invoices : "billing SaaS Lane 1"

@@ -2,8 +2,10 @@
 
 Read the root `AGENTS.md` first, then `docs/ReleaseOnePlan.md` and `docs/TestingAndCiGuide.md` before building or testing a screen. Scope and PR order live in `ReleaseOnePlan.md`.
 
-## Architecture (PRD v4 Q11)
-One module, strict layers per feature: `ui` (Compose + ViewModel) -> `domain` (models, repository interfaces) -> `data` (Ktor implementations). Koin for DI, one shared Ktor client, Preferences DataStore (`DataStoreServerSettingsRepository`) for settings, and Tink for secrets. No Paging 3 and no Retrofit in Release One.
+## Architecture
+The 4 December 2026 user decision adds `:shared` at `../../packages/shared` to `:app`. Shared logic uses KMP and the official Android KMP library plugin; Compose UI, Keystore/Tink, NSD and hardware remain platform adapters. Layers stay `ui` -> `domain` -> `data`. Koin, one Ktor client and DataStore remain; no Hilt or Retrofit. Kotlin 2.3.21, AGP 8.13.2, Gradle 8.14.3, KSP 2.3.10 and Room 2.8.5 are the compatibility candidate.
+
+Local ADB/device automation remains prohibited by the current user decision. Use emulator CI and manual physical-device acceptance. Do not follow the historical local-emulator commands below in this session.
 
 ## Rules
 - Totals come from `POST /api/v1/pos/orders/quote` (`OrderQuoteRepository`). Never compute tax or service on the device.

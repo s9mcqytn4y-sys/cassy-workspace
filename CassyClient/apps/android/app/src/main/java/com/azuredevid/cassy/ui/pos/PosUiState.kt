@@ -1,6 +1,7 @@
 package com.azuredevid.cassy.ui.pos
 
 import androidx.compose.runtime.Immutable
+import com.azuredevid.cassy.shared.CatalogSearch
 import com.azuredevid.cassy.data.model.CatalogCategory
 import com.azuredevid.cassy.data.model.CatalogProduct
 import com.azuredevid.cassy.data.model.OrderQuote
@@ -80,13 +81,12 @@ data class PosUiState(
             return if (searchQuery.isBlank()) {
                 baseList
             } else {
+                val search = CatalogSearch(searchQuery)
                 baseList.filter { product ->
-                    product.name.contains(searchQuery, ignoreCase = true) ||
-                        product.description.contains(searchQuery, ignoreCase = true) ||
-                        product.variants.any { v ->
-                            v.sku.contains(searchQuery, ignoreCase = true) ||
-                                v.name.contains(searchQuery, ignoreCase = true)
-                        }
+                    search.matches(
+                        listOf(product.name, product.description, product.categoryName) +
+                            product.variants.flatMap { listOf(it.sku, it.name) }
+                    )
                 }
             }
         }
