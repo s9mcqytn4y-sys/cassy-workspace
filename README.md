@@ -1,6 +1,3 @@
-# Cassy monorepo integrasi
-
-Backend modular monolith, client Android/iOS KMP, Guest PWA, landing, dan infrastruktur Cassy. Area integrasi ini mempertahankan sejarah source repository dan tidak mengganti demo stabil sebelum seluruh gate lulus.
 # Cassy Workspace
 
 Cassy oleh AzureDevID: POS dan station native, Guest QR PWA, serta modular monolith Go. Model produk yang disetujui: POS inti gratis, cloud berbayar. Fondasi ini masih kandidat integrasi, bukan pernyataan semua fitur roadmap atau gate produksi telah lulus.
