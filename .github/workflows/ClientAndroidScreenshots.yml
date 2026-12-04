@@ -43,7 +43,7 @@ jobs:
       run: |
         cd apps/android
         chmod +x gradlew
-        ./gradlew assembleDevDebug assembleDevDebugAndroidTest --max-workers=2 --no-daemon --stacktrace
+        ./gradlew assembleDevDebug assembleDevDebugAndroidTest --max-workers=2 --no-daemon --stacktrace '-Dorg.gradle.jvmargs=-Xmx4096m -XX:ActiveProcessorCount=4 -Dfile.encoding=UTF-8' '-Pkotlin.compiler.execution.strategy=in-process'
     - name: Run Tablet & Mobile Emulator Live Pairing Flow & CassyUiShowcaseTest
       uses: reactivecircus/android-emulator-runner@v2
       with:
@@ -53,13 +53,12 @@ jobs:
         profile: pixel_tablet
         avd-name: cassy_ci_tablet
         disk-size: 2048M
+        working-directory: CassyClient
         force-avd-creation: false
         disable-animations: true
         emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -camera-back
           virtualscene
-        script: |-
-          cd CassyClient
-          bash .github/scripts/RunAndroidUiScreenshots.sh
+        script: bash .github/scripts/RunAndroidUiScreenshots.sh
     - name: Upload UI Screenshot Artifacts
       if: always()
       uses: actions/upload-artifact@v7

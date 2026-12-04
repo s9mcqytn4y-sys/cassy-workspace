@@ -1,6 +1,6 @@
 # Status eksekusi evolusi Cassy
 
-Keputusan: POS inti gratis, cloud berbayar, satu Git monorepo, Cassy tetap sebagai nama. Repo privat: https://github.com/s9mcqytn4y-sys/cassy-workspace. Review dan checks kandidat terakhir: https://github.com/s9mcqytn4y-sys/cassy-workspace/pull/1. Dokumen ini membedakan implementasi fondasi dari roadmap; status CI SHA terakhir selalu dibaca dari checks PR.
+Keputusan: POS inti gratis, cloud berbayar, satu Git monorepo, Cassy tetap sebagai nama. Atas instruksi pengguna, repo menjadi publik setelah audit rahasia isi/riwayat: https://github.com/s9mcqytn4y-sys/cassy-workspace. Main mewajibkan PR dan 12 status checks, termasuk admin; force push dan deletion ditolak. Review dan checks kandidat terakhir: https://github.com/s9mcqytn4y-sys/cassy-workspace/pull/1. Dokumen ini membedakan implementasi fondasi dari roadmap; status CI SHA terakhir selalu dibaca dari checks PR.
 
 ## Yang sudah diimplementasikan dan diperiksa lokal
 
@@ -26,7 +26,9 @@ Kegagalan awal SDK Apple berasal dari setup-android v3 yang meminta paket tools 
 
 Owner App lengkap, enrollment/authorization station, grant offline, TLS peer identity, WS resume protocol, fencing/failover LAN dan screen sharing masih roadmap. NSD server discovery yang sudah ada bukan bukti seluruh pairing station berjalan. UI iOS yang dapat dikompilasi bukan aplikasi App Store lengkap atau bukti perangkat Apple.
 
-Monorepo integrasi belum menggantikan folder source lama atau image demo publik. Cutover editor/worktree, perlindungan branch, GHCR permissions, publisher dan DNS/redirect marketing perlu diselesaikan setelah kandidat green. Jangan menghapus linked worktree pengguna atau archive repo lama hanya karena impor selesai.
+Monorepo integrasi belum menggantikan folder source lama atau image demo publik. Cutover editor/worktree, GHCR permissions, publisher dan DNS/redirect marketing perlu diselesaikan setelah kandidat green. Jangan menghapus linked worktree pengguna atau archive repo lama hanya karena impor selesai.
+
+Nama MyCaffe pada Docker berasal dari engine native WSL lama: delapan container yang sudah stopped, tiga network dan puluhan image historis. Container/network dipindahkan ke nama CassyLegacy dan image diberi alias archive Cassy. Volume serta image content tetap dipertahankan; tidak ada container lama dinyalakan. Enam container demo aktif pada Docker Desktop tetap healthy. Alias DNS/role SQL dan metadata digest historis dapat menyimpan identifier lama untuk kompatibilitas, tanpa dipakai sebagai brand atau nama stack aktif.
 
 Menu 100/250 VU satu IP tetap dibatasi throttle; pilot memakai 50 tamu. Refund provider sandbox berhasil masih menunggu kondisi saldo merchant. Android/printer fisik, migration cache pada perangkat lama, satu shift nyata dan produksi tetap gate terpisah. Tidak ada ADB lokal, transaksi produksi atau penggantian billing live pada pekerjaan ini.
 

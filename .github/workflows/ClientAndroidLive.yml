@@ -63,7 +63,7 @@ jobs:
       working-directory: CassyClient/apps/android
       run: |
         chmod +x gradlew
-        ./gradlew assembleDevDebug assembleDevDebugAndroidTest --max-workers=2 --no-daemon --stacktrace
+        ./gradlew assembleDevDebug assembleDevDebugAndroidTest --max-workers=2 --no-daemon --stacktrace '-Dorg.gradle.jvmargs=-Xmx4096m -XX:ActiveProcessorCount=4 -Dfile.encoding=UTF-8' '-Pkotlin.compiler.execution.strategy=in-process'
     - name: Run live instrumentation on tablet emulator
       uses: reactivecircus/android-emulator-runner@v2
       with:
@@ -73,10 +73,10 @@ jobs:
         profile: pixel_tablet
         avd-name: cassy_ci_live
         disk-size: 2048M
+        working-directory: CassyClient
         disable-animations: true
         emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
         script: |
-          cd CassyClient
           adb install -r apps/android/app/build/outputs/apk/dev/debug/app-dev-debug.apk
           adb install -r apps/android/app/build/outputs/apk/androidTest/dev/debug/app-dev-debug-androidTest.apk
           bash .github/scripts/RunLiveInstrumentation.sh
