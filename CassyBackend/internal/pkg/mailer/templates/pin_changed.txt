@@ -1,0 +1,11 @@
+Halo {{.RecipientName}},
+
+PIN akun Anda di {{.StoreName}} telah diubah pada {{.EventAt}}.
+Seluruh sesi perangkat aktif sudah dikeluarkan demi keamanan akun.
+
+BUKAN ANDA? Hubungi pemilik gerai segera agar akun dinonaktifkan dan PIN diatur ulang.{{if .ReplyTo}}
+Bantuan: {{.ReplyTo}}{{end}}
+
+--
+(c) {{.Year}} {{.StoreName}}
+Ditenagai Cassy oleh AzureDevID - Patuh UU PDP No. 27/2022

@@ -1,0 +1,13 @@
+Halo {{.RecipientName}},
+
+Akun {{.StaffName}} ({{.RoleLabel}}) di {{.StoreName}} dikunci otomatis karena percobaan PIN salah berulang kali.
+
+Terkunci hingga: {{.ExpiresAt}}
+Waktu kejadian : {{.EventAt}}
+
+Bila bukan staf Anda yang lupa PIN, periksa log aktivitas dan atur ulang PIN staf dari Backoffice.{{if .ReplyTo}}
+Bantuan: {{.ReplyTo}}{{end}}
+
+--
+(c) {{.Year}} {{.StoreName}}
+Ditenagai Cassy oleh AzureDevID - Patuh UU PDP No. 27/2022

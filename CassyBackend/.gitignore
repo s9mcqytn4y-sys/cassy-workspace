@@ -1,0 +1,45 @@
+# Local secrets and environment files
+.env
+.env.*
+*.env
+!.env.example
+!.env.*.example
+
+# Antigravity local MCP config can contain project identifiers/auth config
+.agents/mcp_config.json
+.agents/skills/
+skills-lock.json
+
+# Frontend/build outputs (useful if any tooling runs in this repo)
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+
+# Go build/test outputs
+/bin/
+/coverage.out
+*.test
+*.prof
+*.exe
+
+# Local/editor/OS noise
+.DS_Store
+Thumbs.db
+.wrangler/
+.claude/*
+!.claude/settings.json
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.idea/
+
+# Generated seed WebP binaries (hosted on R2 CDN https://cdn.abbdullaziz.online/seeds/ and reproducible via scripts/generate_seed_assets.py)
+docs/assets/seeds/**/*.webp
+
+# Runtime maintenance switch (scripts/deploy/maintenance.sh)
+deploy/nginx/maintenance/maintenance.on

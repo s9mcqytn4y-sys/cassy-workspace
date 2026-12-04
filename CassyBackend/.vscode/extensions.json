@@ -1,0 +1,10 @@
+{
+  "recommendations": [
+    "golang.go",
+    "redhat.vscode-yaml",
+    "ms-azuretools.vscode-docker",
+    "editorconfig.editorconfig",
+    "davidanson.vscode-markdownlint",
+    "skeinllc.anti-slop"
+  ]
+}

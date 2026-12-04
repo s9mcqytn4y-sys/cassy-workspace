@@ -1,0 +1,13 @@
+Halo {{.RecipientName}},
+
+PIN Owner salah dimasukkan berulang kali di kasir {{.StoreName}} (percobaan terakhir oleh {{.StaffName}}). Persetujuan PIN Owner diblokir sementara.
+
+Diblokir hingga: {{.ExpiresAt}}
+Waktu kejadian : {{.EventAt}}
+
+Akun Anda tidak terkunci. Bila bukan Anda yang mencoba, periksa log audit dan segera ganti PIN Owner.{{if .ReplyTo}}
+Bantuan: {{.ReplyTo}}{{end}}
+
+--
+(c) {{.Year}} {{.StoreName}}
+Ditenagai Cassy oleh AzureDevID - Patuh UU PDP No. 27/2022

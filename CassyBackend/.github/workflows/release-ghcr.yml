@@ -1,0 +1,161 @@
+name: Release - Publish Immutable Container Image to GHCR
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*.*.*" ]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish-ghcr:
+    name: Build & Push ghcr.io/s9mcqytn4y-sys/cassy-api
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write # GitHub Release for v* tags
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/cassy-api
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The default docker driver cannot store provenance/SBOM attestations.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata (tags, labels)
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=sha,prefix=sha-
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      # Provenance (SLSA, mode=max) and an SPDX SBOM are pushed with the image as BuildKit
+      # attestations (P0-06). GitHub artifact attestations need a public or Enterprise repo.
+      - name: Build and push Docker image to GHCR
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v6.15.0
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      # Production deploys pin this digest (scripts/deploy/DeployRelease.sh); tags are only for humans.
+      - name: Publish image digest to the run summary
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "### ${IMAGE}"
+            echo
+            echo "Digest: \`${DIGEST}\`"
+            echo
+            echo "Deploy: \`scripts/deploy/DeployRelease.sh ${DIGEST}\`"
+            echo
+            echo "Tags:"
+            echo "${TAGS}" | sed 's/^/- /'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: GitHub Release with digest, SBOM and provenance (v* tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          SBOM="cassy-api-${TAG}.spdx.json"
+          PROV="cassy-api-${TAG}.provenance.json"
+          docker buildx imagetools inspect "${IMAGE}@${DIGEST}" --format '{{ json .SBOM.SPDX }}' > "${SBOM}"
+          docker buildx imagetools inspect "${IMAGE}@${DIGEST}" --format '{{ json .Provenance.SLSA }}' > "${PROV}"
+          jq -e '.spdxVersion' "${SBOM}" >/dev/null
+          jq -e '.buildDefinition' "${PROV}" >/dev/null
+
+          SECTION="$(printf '## Container image\n\n- Image: `%s@%s`\n- Deploy: `scripts/deploy/DeployRelease.sh %s`\n- SBOM (SPDX) and SLSA provenance are attached and stored as attestations in GHCR (`docker buildx imagetools inspect %s@%s`).\n' \
+            "${IMAGE}" "${DIGEST}" "${DIGEST}" "${IMAGE}" "${DIGEST}")"
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${SBOM}" "${PROV}" --clobber
+            BODY="$(gh release view "${TAG}" --json body --jq .body)"
+            if [[ "${BODY}" != *"${DIGEST}"* ]]; then
+              printf '%s\n\n%s\n' "${BODY}" "${SECTION}" > notes.md
+              gh release edit "${TAG}" --notes-file notes.md
+            fi
+          else
+            printf '%s\n' "${SECTION}" > notes.md
+            PRERELEASE=()
+            [[ "${TAG}" == *-* ]] && PRERELEASE=(--prerelease)
+            gh release create "${TAG}" "${SBOM}" "${PROV}" --verify-tag --title "${TAG}" --notes-file notes.md "${PRERELEASE[@]}"
+          fi
+
+  # Demo/development only (decision W12): the whatsmeow bridge is never deployed to production.
+  publish-wa-bridge:
+    name: Build & Push ghcr.io/s9mcqytn4y-sys/cassy-wa-bridge
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/cassy-wa-bridge
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract Docker metadata (tags, labels)
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=sha,prefix=sha-
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+      - name: Build and push the wa-bridge image
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v6.15.0
+        with:
+          context: cmd/wa-bridge
+          file: cmd/wa-bridge/Dockerfile
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      - name: Publish image digest to the run summary
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          {
+            echo "### ${IMAGE}"
+            echo
+            echo "Digest: \`${DIGEST}\` (set WA_BRIDGE_IMAGE_DIGEST on the demo host)"
+          } >> "${GITHUB_STEP_SUMMARY}"

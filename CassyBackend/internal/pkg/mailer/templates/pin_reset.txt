@@ -1,0 +1,15 @@
+Halo {{.RecipientName}},
+
+Ada permintaan atur ulang PIN untuk akun Anda di {{.StoreName}}{{if .ActorName}} oleh {{.ActorName}}{{end}}.
+Buat PIN 6 digit baru melalui tautan berikut:
+
+{{.ActionURL}}
+
+Tautan berlaku hingga {{.ExpiresAt}} (satu kali pakai). Setelah PIN disimpan, semua perangkat yang masuk akan dikeluarkan.
+
+Abaikan email ini bila Anda tidak meminta reset PIN.{{if .ReplyTo}}
+Bantuan: {{.ReplyTo}}{{end}}
+
+--
+(c) {{.Year}} {{.StoreName}}
+Ditenagai Cassy oleh AzureDevID - Patuh UU PDP No. 27/2022

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "context7": {
+      "serverUrl": "https://mcp.context7.com/mcp",
+      "timeoutSeconds": 60
+    }
+  }
+}
