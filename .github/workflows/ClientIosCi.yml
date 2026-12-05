@@ -17,7 +17,9 @@ env:
 jobs:
   ios-xcode-verify:
     name: Build & Verify Swift Package on macOS-15 Xcode (com.azuredevid.cassy)
-    runs-on: macos-15
+    # Standard Intel pool avoids the observed ARM capacity failures; Apple targets stay unchanged.
+    runs-on: macos-15-intel
+    timeout-minutes: 40
     steps:
     - name: Checkout client monorepo
       uses: actions/checkout@v7
