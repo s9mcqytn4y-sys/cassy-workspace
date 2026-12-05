@@ -15,19 +15,29 @@ PY
 
 lock_orientation() {
   local expected="$1"
-  local rotation attempt dims w h
+  local rotation attempt dims w h stable expected_w expected_h
+  if [ "$expected" = landscape ]; then
+    expected_w=2560; expected_h=1600
+  else
+    expected_w=1080; expected_h=2400
+  fi
   adb shell wm fixed-to-user-rotation enabled
   for rotation in 0 1 2 3; do
     adb shell wm user-rotation lock "$rotation"
-    for attempt in $(seq 1 5); do
+    stable=0
+    for attempt in $(seq 1 10); do
       sleep 1
       adb exec-out screencap -p > /tmp/orient_check.png
       dims=$(png_dims /tmp/orient_check.png)
       read -r w h <<< "$dims"
-      if { [ "$expected" = landscape ] && [ "$w" -gt "$h" ]; } ||
-         { [ "$expected" = portrait ] && [ "$h" -gt "$w" ]; }; then
-        echo "Verified $expected display: $dims (rotation $rotation)"
-        return 0
+      if [ "$w" -eq "$expected_w" ] && [ "$h" -eq "$expected_h" ]; then
+        stable=$((stable + 1))
+        if [ "$stable" -ge 3 ]; then
+          echo "Verified stable $expected display: $dims (rotation $rotation)"
+          return 0
+        fi
+      else
+        stable=0
       fi
     done
   done
@@ -41,7 +51,7 @@ ensure_tablet_landscape() {
   adb shell input keyevent KEYCODE_WAKEUP
   adb shell wm dismiss-keyguard
   adb shell wm density 320
-  adb shell wm size 1600x2560
+  adb shell wm size 2560x1600
   lock_orientation landscape
 }
 
