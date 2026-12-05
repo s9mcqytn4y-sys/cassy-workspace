@@ -5,6 +5,8 @@ import com.azuredevid.cassy.core.security.SessionManager
 import com.azuredevid.cassy.data.local.OfflineLimitReachedException
 import com.azuredevid.cassy.data.local.OfflineOrderItemPayload
 import com.azuredevid.cassy.data.local.OfflinePricing
+import com.azuredevid.cassy.data.local.OfflinePricingSnapshot
+import com.azuredevid.cassy.data.local.OfflineEstimate
 import com.azuredevid.cassy.data.local.OfflinePricingStore
 import com.azuredevid.cassy.data.local.OfflineSyncCoordinator
 import com.azuredevid.cassy.domain.repository.PrinterSettingsRepository
@@ -32,14 +34,14 @@ internal class PosOfflineSale(
     }
 
     /** Device quote for [cart], or null when a line has no offline price. */
-    suspend fun quote(cart: List<CartItem>) = OfflinePricing.estimate(pricing.current(), cart.map { it.product.id to it.quantity })
+    suspend fun quote(cart: List<CartItem>) = estimateOfflineCart(pricing.current(), cart)
 
     suspend fun sell(snapshot: PosUiState, tenderedIdr: Long, shiftId: String?): Outcome {
         if (snapshot.tableId != null) return refused(R.string.pos_offline_no_tabs)
         val staff = sessionManager.currentSession()?.staff ?: return refused(R.string.pos_offline_no_session)
         if (shiftId.isNullOrBlank()) return refused(R.string.pos_offline_no_shift)
         val catalog = pricing.current()
-        val estimate = OfflinePricing.estimate(catalog, snapshot.cart.map { it.product.id to it.quantity })
+        val estimate = estimateOfflineCart(catalog, snapshot.cart)
             ?: return refused(R.string.pos_offline_unpriced)
         if (tenderedIdr < estimate.cashDue) return Outcome.Refused(UiText.res(R.string.pos_offline_short, estimate.cashDue))
 
@@ -97,4 +99,12 @@ internal class PosOfflineSale(
         /** Printed in place of the method: the official figures follow from the server (OF6). */
         const val OFFLINE_PAYMENT_LABEL = "TUNAI OFFLINE - ANGKA RESMI MENYUSUL"
     }
+}
+
+/** Rejects non-default variants because offline sync carries product IDs without variant IDs. */
+internal fun estimateOfflineCart(snapshot: OfflinePricingSnapshot, cart: List<CartItem>): OfflineEstimate? {
+    if (cart.any { item ->
+        item.variantId != null && item.product.variants.none { it.id == item.variantId && it.isDefault }
+    }) return null
+    return OfflinePricing.estimate(snapshot, cart.map { it.product.id to it.quantity })
 }
