@@ -13,29 +13,46 @@ print(f"{w} {h}")
 PY
 }
 
+lock_orientation() {
+  local expected="$1"
+  local rotation attempt dims w h stable expected_w expected_h
+  if [ "$expected" = landscape ]; then
+    expected_w=2560; expected_h=1600
+  else
+    expected_w=1080; expected_h=2400
+  fi
+  adb shell wm fixed-to-user-rotation enabled
+  for rotation in 0 1 2 3; do
+    adb shell wm user-rotation lock "$rotation"
+    stable=0
+    for attempt in $(seq 1 10); do
+      sleep 1
+      adb exec-out screencap -p > /tmp/orient_check.png
+      dims=$(png_dims /tmp/orient_check.png)
+      read -r w h <<< "$dims"
+      if [ "$w" -eq "$expected_w" ] && [ "$h" -eq "$expected_h" ]; then
+        stable=$((stable + 1))
+        if [ "$stable" -ge 3 ]; then
+          echo "Verified stable $expected display: $dims (rotation $rotation)"
+          return 0
+        fi
+      else
+        stable=0
+      fi
+    done
+  done
+  echo "Cannot establish $expected display; refusing mislabeled evidence: $dims" >&2
+  return 1
+}
+
 ensure_tablet_landscape() {
   adb shell settings put system accelerometer_rotation 0
   adb shell svc power stayon true
   adb shell input keyevent KEYCODE_WAKEUP
   adb shell wm dismiss-keyguard
-
   adb shell wm density 320
-  adb shell wm size 1600x2560
-  adb shell settings put system user_rotation 1
-  sleep 2
-  adb exec-out screencap -p > /tmp/orient_check.png
-  local dims w h
-  dims=$(png_dims /tmp/orient_check.png)
-  echo "Tablet display after user_rotation 1: $dims"
-  read -r w h <<< "$dims"
-  if [ "$w" -lt "$h" ]; then
-    adb shell wm size 2560x1600
-    adb shell settings put system user_rotation 0
-    sleep 2
-    adb exec-out screencap -p > /tmp/orient_check.png
-    dims=$(png_dims /tmp/orient_check.png)
-    echo "Tablet display after swapped wm override: $dims"
-  fi
+  adb shell wm size 2560x1600
+  lock_orientation landscape
 }
 
 ensure_mobile_portrait() {
@@ -43,23 +60,9 @@ ensure_mobile_portrait() {
   adb shell svc power stayon true
   adb shell input keyevent KEYCODE_WAKEUP
   adb shell wm dismiss-keyguard
-
   adb shell wm density 420
   adb shell wm size 1080x2400
-  adb shell settings put system user_rotation 0
-  sleep 2
-  adb exec-out screencap -p > /tmp/orient_check.png
-  local dims w h
-  dims=$(png_dims /tmp/orient_check.png)
-  echo "Mobile display after user_rotation 0: $dims"
-  read -r w h <<< "$dims"
-  if [ "$w" -gt "$h" ]; then
-    adb shell settings put system user_rotation 1
-    sleep 2
-    adb exec-out screencap -p > /tmp/orient_check.png
-    dims=$(png_dims /tmp/orient_check.png)
-    echo "Mobile display after user_rotation 1: $dims"
-  fi
+  lock_orientation portrait
 }
 
 run_capture_pass() {
@@ -189,7 +192,6 @@ PY
 adb install -r apps/android/app/build/outputs/apk/dev/debug/app-dev-debug.apk
 adb install -r -t apps/android/app/build/outputs/apk/androidTest/dev/debug/app-dev-debug-androidTest.apk
 adb shell pm grant com.azuredevid.cassy.dev android.permission.CAMERA || true
-adb shell pm grant com.azuredevid.cassy.dev android.permission.POST_NOTIFICATIONS || true
 
 echo "=== Running Tablet Landscape Capture Pass (2560x1600 @ 320dpi) ==="
 ensure_tablet_landscape
@@ -202,6 +204,7 @@ run_capture_pass "mobile"
 python3 - "$BASE_OUT" <<'PY'
 import glob, os, struct, sys
 out_root = sys.argv[1]
+dimensions = {}
 for path in sorted(glob.glob(f"{out_root}/**/*.png", recursive=True)):
     with open(path, "rb") as f:
         hdr = f.read(24)
@@ -210,4 +213,14 @@ for path in sorted(glob.glob(f"{out_root}/**/*.png", recursive=True)):
     else:
         w, h = 0, 0
     print(f"{path}: {os.path.getsize(path)} bytes ({w}x{h})")
+    dimensions[os.path.relpath(path, out_root)] = (w, h)
+for form_factor in ("tablet", "mobile"):
+    for screen in ("PosLandscape/PosMain.png", "KdsDisplay/LateTicketWarning.png"):
+        key = f"{form_factor}/{screen}"
+        if key not in dimensions:
+            raise SystemExit(f"Missing required evidence: {key}")
+        w, h = dimensions[key]
+        correct = w > h if form_factor == "tablet" else h > w
+        if not correct or min(w, h) <= 0:
+            raise SystemExit(f"Incorrect {form_factor} orientation: {key} ({w}x{h})")
 PY

@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.azuredevid.cassy.R
@@ -88,33 +89,53 @@ fun KdsScreen(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { CassySnackbarHost(hostState = snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = state.station?.let { stringResource(R.string.kds_title_station, stringResource(it.labelRes())) }
-                            ?: stringResource(R.string.kds_title)
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-                navigationIcon = {
-                    if (onNavigateBack != null) {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_navigate_back))
+            BoxWithConstraints {
+                val compactHeader = maxWidth < 840.dp
+                Column {
+                    TopAppBar(
+                        title = {
+                            Text(
+                                text = state.station?.let { stringResource(R.string.kds_title_station, stringResource(it.labelRes())) }
+                                    ?: stringResource(R.string.kds_title),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                        navigationIcon = {
+                            if (onNavigateBack != null) {
+                                IconButton(onClick = onNavigateBack) {
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_navigate_back))
+                                }
+                            }
+                        },
+                        actions = {
+                            if (!compactHeader) {
+                                KdsStationSelector(
+                                    stations = state.availableStations,
+                                    selected = state.station,
+                                    onSelect = viewModel::selectStation,
+                                    modifier = Modifier.padding(end = CassyDimens.SpaceSm)
+                                )
+                            }
+                            IconButton(onClick = viewModel::refresh) {
+                                Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.a11y_refresh))
+                            }
                         }
-                    }
-                },
-                actions = {
-                    KdsStationSelector(
-                        stations = state.availableStations,
-                        selected = state.station,
-                        onSelect = viewModel::selectStation,
-                        modifier = Modifier.padding(end = CassyDimens.SpaceSm)
                     )
-                    IconButton(onClick = viewModel::refresh) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.a11y_refresh))
+                    if (compactHeader) {
+                        KdsStationSelector(
+                            stations = state.availableStations,
+                            selected = state.station,
+                            onSelect = viewModel::selectStation,
+                            modifier = Modifier.padding(
+                                horizontal = CassyDimens.SpaceLg,
+                                vertical = CassyDimens.SpaceSm
+                            )
+                        )
                     }
                 }
-            )
+            }
         }
     ) { innerPadding ->
         Column(

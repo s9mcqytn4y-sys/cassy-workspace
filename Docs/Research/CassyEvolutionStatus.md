@@ -30,6 +30,14 @@ Kegagalan awal SDK Apple berasal dari setup-android v3 yang meminta paket tools 
 
 ## Yang belum selesai
 
+Evaluasi 5 Desember: PR #2 (access log) digabung pada main 20be488 setelah 12 checks wajib lulus. Kandidat lanjutan ada di PR #3. Screenshot pertama menemukan header KDS ponsel terjepit dan assertion status yang masih mengasumsikan tiga kolom. Perbaikan memisahkan selector pada layar sempit, memilih tab sebelum memeriksa tiket, memendekkan label pencarian dan menyediakan ruang pesan POS di atas konten agar aksi checkout tidak tertutup.
+
+Workflow screenshot sempat hijau walaupun pass berlabel mobile masih landscape. Bukti tersebut tidak diterima sebagai portrait. Harness kini mengunci orientasi melalui window manager, memeriksa ukuran layar sebelum pass, serta memvalidasi dimensi gambar POS/KDS pada akhir run. Hasil akhir harus dibaca dari artifact kandidat, bukan dari nama folder saja.
+
+Audit tunai offline juga menemukan varian non-default dapat dihitung dan disinkronkan sebagai produk default karena payload offline tidak memiliki variant_id. Guard diterapkan pada estimasi dan penjualan: pilihan non-default ditolak sebelum antrean/cetak, dengan pesan Indonesia/Inggris; varian default dan katalog legacy tetap dilayani. Tes regresi gagal pada perilaku lama sebelum guard. Ini tidak menambahkan dukungan semua varian atau menjadikan estimasi lokal sebagai harga otoritatif.
+
+Beberapa job macOS ARM ditolak sebelum build karena runner tidak diperoleh, sesuai annotation GitHub. CI Apple memakai pool standar macos-15-intel, Xcode 26.0 dan target KMP yang sama, dengan timeout 40 menit. Ini perpindahan host build, bukan penghapusan verifikasi arm64 atau penggunaan runner berbayar. [Runner standar GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), [Xcode pada image Intel](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-Readme.md).
+
 Owner App lengkap, enrollment/authorization station, grant offline, TLS peer identity, WS resume protocol, fencing/failover LAN dan screen sharing masih roadmap. NSD server discovery yang sudah ada bukan bukti seluruh pairing station berjalan. UI iOS yang dapat dikompilasi bukan aplikasi App Store lengkap atau bukti perangkat Apple.
 
 Monorepo integrasi belum menggantikan folder source lama atau image demo publik. Cutover editor/worktree, GHCR permissions, publisher dan DNS/redirect marketing perlu diselesaikan setelah kandidat green. Jangan menghapus linked worktree pengguna atau archive repo lama hanya karena impor selesai.

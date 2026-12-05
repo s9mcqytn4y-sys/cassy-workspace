@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -209,7 +210,8 @@ fun PosLandscapeScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { CassySnackbarHost(hostState = snackbarHostState) }
+        // Reserve layout space so feedback cannot cover the cart or payment actions.
+        topBar = { CassySnackbarHost(hostState = snackbarHostState, modifier = Modifier.statusBarsPadding()) }
     ) { innerPadding ->
         Box(
             modifier = Modifier

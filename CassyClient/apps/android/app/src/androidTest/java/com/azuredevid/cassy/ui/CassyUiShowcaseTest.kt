@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -1196,6 +1197,15 @@ class CassyUiShowcaseTest {
         composeRule.onNodeWithText("A-041", substring = true).assertIsDisplayed()
         captureScreen("KdsDisplay/QueuedPreparingReady")
 
+        // Narrow boards expose one status at a time; wide boards show all columns.
+        val preparingTitle = context.getString(
+            R.string.kds_column_title, context.getString(R.string.kds_column_preparing), 1
+        )
+        val preparingTabs = composeRule.onAllNodes(hasText(preparingTitle) and hasClickAction())
+        if (preparingTabs.fetchSemanticsNodes().isNotEmpty()) {
+            preparingTabs[0].performClick()
+        }
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("A-042", substring = true).assertIsDisplayed()
         captureScreen("KdsDisplay/LateTicketWarning")
 
