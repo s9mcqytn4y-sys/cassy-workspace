@@ -4,7 +4,9 @@ import com.azuredevid.cassy.data.local.OfflinePricingSnapshot
 import com.azuredevid.cassy.data.local.OfflinePricingStore
 import com.azuredevid.cassy.data.network.HttpErrorMapper
 import com.azuredevid.cassy.data.network.deviceAuth
+import com.azuredevid.cassy.domain.error.DomainError
 import com.azuredevid.cassy.domain.repository.DeviceProfile
+import com.azuredevid.cassy.domain.repository.DeviceBindingRejected
 import com.azuredevid.cassy.domain.repository.DeviceProfileRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -96,7 +98,11 @@ class KtorDeviceProfileRepository(
                 profileResp
             }
             if (!response.status.isSuccess()) {
-                return@withContext Result.failure(HttpErrorMapper.toDomainException(response, "Gagal membaca peran perangkat."))
+                val failure = HttpErrorMapper.toDomainException(response, "Gagal membaca peran perangkat.")
+                val denial = failure.error as? DomainError.Unauthorized
+                return@withContext Result.failure(
+                    if (denial?.code == "DEVICE_INVALID") DeviceBindingRejected() else failure
+                )
             }
             val dto = response.body<DeviceCatalogDto>()
             dto.toOfflinePricing(nowMs())?.let { offlinePricing?.save(it) }

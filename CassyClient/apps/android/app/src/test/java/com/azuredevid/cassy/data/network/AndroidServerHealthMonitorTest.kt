@@ -105,6 +105,27 @@ class AndroidServerHealthMonitorTest {
     }
 
     @Test
+    fun observeConnectivity_emitsConsecutiveFailuresAndRecovery() = runTest {
+        val statuses = ArrayDeque(listOf(HttpStatusCode.ServiceUnavailable, HttpStatusCode.ServiceUnavailable, HttpStatusCode.OK))
+        val client = HttpClient(MockEngine { respond("", statuses.removeFirst()) })
+        val monitor = AndroidServerHealthMonitor(
+            context = null,
+            httpClient = client,
+            serverSettings = FakeServerSettings("http://192.168.1.100:8080"),
+            pollIntervalMs = 10L
+        )
+        try {
+            assertEquals(
+                listOf(ServerConnectionStatus.CHECKING, ServerConnectionStatus.SERVER_UNREACHABLE,
+                    ServerConnectionStatus.SERVER_UNREACHABLE, ServerConnectionStatus.ONLINE),
+                monitor.observeConnectivity().take(4).toList().map { it.status }
+            )
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
     fun isLocalOrPrivateEndpoint_recognizesLanEmulatorAndMdnsHosts() {
         assertTrue(AndroidServerHealthMonitor.isLocalOrPrivateEndpoint("http://192.168.1.100:8080"))
         assertTrue(AndroidServerHealthMonitor.isLocalOrPrivateEndpoint("http://10.0.2.2:8080"))

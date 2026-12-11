@@ -2,6 +2,12 @@
 
 Keputusan: POS inti gratis, cloud berbayar, satu Git monorepo, Cassy tetap sebagai nama. Atas instruksi pengguna, repo menjadi publik setelah audit rahasia isi/riwayat: https://github.com/s9mcqytn4y-sys/cassy-workspace. Main mewajibkan PR dan 12 status checks, termasuk admin; force push dan deletion ditolak. Review dan checks kandidat terakhir: https://github.com/s9mcqytn4y-sys/cassy-workspace/pull/1. Dokumen ini membedakan implementasi fondasi dari roadmap; status CI SHA terakhir selalu dibaca dari checks PR.
 
+## Ringkasan 11 Desember 2026
+
+- `main` berada di `2f1d7f4`, hasil merge PR #3. Pemeriksaan GitHub yang dibaca pada SHA tersebut mencatat 15 check lulus. Run screenshot yang ditemukan lulus memakai SHA `c44a03c`. [PR #3](https://github.com/s9mcqytn4y-sys/cassy-workspace/pull/3) · [Run screenshot](https://github.com/s9mcqytn4y-sys/cassy-workspace/actions/runs/47459977822)
+- Perubahan setelahnya ada di working tree lokal. Bukti tersimpan mencatat 240 tes Android lulus, `lintDevDebug` dan `assembleDevDebug` berhasil, serta 22 paket Go lulus. Hash APK cocok dengan checklist. Simulasi HTTP lokal membuktikan pesanan, pembayaran, dan mutasi kas masing-masing hanya tercatat sekali saat respons hilang setelah commit.
+- Prioritas sekarang adalah menyiapkan satu kandidat dari perubahan lokal dan memakai kandidat itu untuk uji satu shift. LAN fisik, printer, dan hasil shift masih menunggu bukti lapangan. [Daftar kerja](CassyDevelopmentTasks.md) · [Checklist satu shift](../PilotShiftAcceptance.md)
+
 ## Yang sudah diimplementasikan dan diperiksa lokal
 
 - Riwayat main backend/client/infra diimpor tanpa squash dan tiga source head tetap ancestor. Provenance awal ada di MonorepoImport.json. Sumber asli dan worktree eksperimen dipertahankan.
@@ -30,7 +36,7 @@ Kegagalan awal SDK Apple berasal dari setup-android v3 yang meminta paket tools 
 
 ## Yang belum selesai
 
-Evaluasi 5 Desember: PR #2 (access log) digabung pada main 20be488 setelah 12 checks wajib lulus. Kandidat lanjutan ada di PR #3. Screenshot pertama menemukan header KDS ponsel terjepit dan assertion status yang masih mengasumsikan tiga kolom. Perbaikan memisahkan selector pada layar sempit, memilih tab sebelum memeriksa tiket, memendekkan label pencarian dan menyediakan ruang pesan POS di atas konten agar aksi checkout tidak tertutup.
+Pada 5 Desember, PR #2 (access log) digabung pada main 20be488 setelah 12 checks wajib lulus. PR #3 kemudian memperbaiki header KDS ponsel, assertion status pada layout sempit, label pencarian, serta ruang pesan POS di atas konten agar aksi checkout tidak tertutup. PR #3 sudah digabung.
 
 Workflow screenshot sempat hijau walaupun pass berlabel mobile masih landscape. Bukti tersebut tidak diterima sebagai portrait. Harness kini mengunci orientasi melalui window manager, memeriksa ukuran layar sebelum pass, serta memvalidasi dimensi gambar POS/KDS pada akhir run. Hasil akhir harus dibaca dari artifact kandidat, bukan dari nama folder saja.
 

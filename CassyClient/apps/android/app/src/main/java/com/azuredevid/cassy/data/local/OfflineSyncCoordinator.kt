@@ -5,6 +5,7 @@ import com.azuredevid.cassy.domain.repository.DeviceOfflineOrderSyncItem
 import com.azuredevid.cassy.domain.repository.PosOrderRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -54,7 +55,7 @@ class OfflineSyncCoordinator(
     maxOfflineOrders: Int = 200,
     maxOfflineHours: Long = 12,
     private val nowMs: () -> Long = System::currentTimeMillis,
-    private val activeStoreSlugProvider: () -> String? = { null }
+    private val activeStoreSlugProvider: () -> String?
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -76,6 +77,10 @@ class OfflineSyncCoordinator(
         if (maxOrders > 0) currentMaxOfflineOrders = maxOrders
         if (maxHours > 0) currentMaxOfflineHours = maxHours
     }
+
+    /** Counts orders waiting to sync for the authenticated outlet's slug. */
+    fun observePendingCountForStore(storeSlug: String): Flow<Int> =
+        offlineOrderDao.observePendingCountForStore(storeSlug)
 
     suspend fun enqueueCashOrder(
         storeSlug: String,
@@ -126,13 +131,10 @@ class OfflineSyncCoordinator(
         entity
     }
 
+    /** Syncs the active outlet only. A signed-out device leaves its journal untouched. */
     suspend fun syncPendingOrders(): Int = syncMutex.withLock { withContext(ioDispatcher) {
-        val activeSlug = activeStoreSlugProvider()?.trim()
-        val pending = if (!activeSlug.isNullOrEmpty()) {
-            offlineOrderDao.getPendingOrdersForStore(activeSlug)
-        } else {
-            offlineOrderDao.getPendingOrders()
-        }
+        val activeSlug = activeStoreSlugProvider()?.trim()?.takeIf(String::isNotEmpty) ?: return@withContext 0
+        val pending = offlineOrderDao.getPendingOrdersForStore(activeSlug)
         if (pending.isEmpty()) return@withContext 0
 
         var syncedCount = 0
@@ -183,7 +185,8 @@ class OfflineSyncCoordinator(
                 )
             }
             val outcomes = batchItems.chunked(MAX_SYNC_BATCH).flatMap { chunk ->
-                // A failed call (network) leaves its orders pending for the next attempt.
+                // A changed session or a failed call leaves its orders pending for review or retry.
+                if (activeStoreSlugProvider()?.trim() != activeSlug) return@flatMap emptyList()
                 posOrderRepository.syncDeviceOfflineOrders(chunk).getOrNull().orEmpty()
             }
             outcomes.forEach { outcome ->

@@ -12,6 +12,7 @@ import com.azuredevid.cassy.data.model.CatalogVariant
 import com.azuredevid.cassy.data.model.ProductUpsertInput
 import com.azuredevid.cassy.data.model.VariantUpsertInput
 import com.azuredevid.cassy.data.network.HttpErrorMapper
+import com.azuredevid.cassy.domain.error.DomainError
 import com.azuredevid.cassy.domain.repository.CatalogRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -132,10 +133,11 @@ class KtorCatalogRepository(
             }
             Result.success(snapshot)
         } catch (t: Throwable) {
-            if (activeSlug.isNotBlank()) {
+            val failure = HttpErrorMapper.fromThrowable(t, "Gagal memuat katalog staf.")
+            if (failure.error is DomainError.NetworkUnavailable && activeSlug.isNotBlank()) {
                 readCachedSnapshot(activeSlug)?.let { return@withContext Result.success(it) }
             }
-            Result.failure(HttpErrorMapper.fromThrowable(t, "Gagal memuat katalog staf."))
+            Result.failure(failure)
         }
     }
 

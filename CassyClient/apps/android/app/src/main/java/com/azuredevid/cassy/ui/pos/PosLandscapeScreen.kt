@@ -5,6 +5,7 @@ import android.provider.CalendarContract
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +28,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.azuredevid.cassy.R
@@ -35,6 +41,7 @@ import com.azuredevid.cassy.data.model.OrderQuoteItem
 import com.azuredevid.cassy.data.model.OrderQuoteRequest
 import com.azuredevid.cassy.domain.model.PosOrderItem
 import com.azuredevid.cassy.ui.designsystem.CassyDimens
+import com.azuredevid.cassy.ui.designsystem.CassyErrorBanner
 import com.azuredevid.cassy.ui.designsystem.CassySnackbarHost
 import com.azuredevid.cassy.ui.designsystem.CassyToastTone
 import com.azuredevid.cassy.ui.designsystem.showCassySnackbar
@@ -211,12 +218,35 @@ fun PosLandscapeScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         // Reserve layout space so feedback cannot cover the cart or payment actions.
-        topBar = { CassySnackbarHost(hostState = snackbarHostState, modifier = Modifier.statusBarsPadding()) }
+        topBar = {
+            Column(modifier = Modifier.statusBarsPadding()) {
+                if (posState.isOffline) {
+                    CassyErrorBanner(
+                        message = stringResource(R.string.pos_server_offline),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        tone = CassyToastTone.WARNING
+                    )
+                }
+                if (posState.pendingOfflineCount > 0) {
+                    CassyErrorBanner(
+                        message = pluralStringResource(
+                            R.plurals.pos_offline_pending_count,
+                            posState.pendingOfflineCount,
+                            posState.pendingOfflineCount
+                        ),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        tone = CassyToastTone.INFO
+                    )
+                }
+                CassySnackbarHost(hostState = snackbarHostState)
+            }
+        }
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val totalWidth = maxWidth
@@ -331,7 +361,7 @@ fun PosLandscapeScreen(
 
                     Row(modifier = Modifier.fillMaxSize()) {
                         PosNavRail(
-                            isPrinterOnline = posState.isPrinterConfigured,
+                            isPrinterConfigured = posState.isPrinterConfigured,
                             onNavigateToSettings = onNavigateToSettings,
                             onNavigateToCatalog = onNavigateToCatalog,
                             onNavigateToKds = onNavigateToKds,
@@ -465,7 +495,7 @@ fun PosLandscapeScreen(
                         catalogError = posState.catalogError?.asString(),
                         onRetryCatalog = { posViewModel.loadInitialData() },
                         onProductSelected = handleProductSelected,
-                        isPrinterOnline = posState.isPrinterConfigured,
+                        isPrinterConfigured = posState.isPrinterConfigured,
                         isShiftOpen = shiftState.isShiftOpen,
                         currentShift = shiftState.currentShift,
                         onOpenShiftClick = { shiftViewModel.openShiftModal() },

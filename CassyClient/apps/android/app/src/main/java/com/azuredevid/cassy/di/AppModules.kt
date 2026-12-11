@@ -311,7 +311,7 @@ val viewModelModule = module {
                 val session = sessionMgr.currentSession()
                 session?.isAuthenticated == true &&
                     session.staff?.role?.lowercase() in adminRoles &&
-                    !session.offlinePinVerifier?.verifier.isNullOrBlank()
+                    session.validOfflineVerifier() != null
             },
             verifyAdminPin = { pin ->
                 val session = sessionMgr.currentSession()
@@ -319,7 +319,7 @@ val viewModelModule = module {
                     session.staff?.role?.lowercase() in adminRoles &&
                     com.azuredevid.cassy.domain.model.LocalPinVerifier.verify(
                         pin = pin,
-                        storedVerifier = session.offlinePinVerifier?.verifier
+                        storedVerifier = session.validOfflineVerifier()
                     )
             }
         )

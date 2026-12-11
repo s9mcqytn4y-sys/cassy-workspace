@@ -81,7 +81,6 @@ class AndroidServerHealthMonitor(
                     delay(pollIntervalMs)
                 }
             }
-            .distinctUntilChanged()
 
     override suspend fun probeNow(): ServerConnectivityState = withContext(ioDispatcher) {
         val snapshot = readCurrentNetworkSnapshot()
