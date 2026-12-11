@@ -47,6 +47,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -121,12 +124,29 @@ class PosViewModel(
         observeRealtimeEvents()
         loadInitialData()
         offlineSyncCoordinator?.let { sync ->
+            observeOfflineQueue(sync)
             viewModelScope.launch { runCatchingCancellable { sync.syncPendingOrders() } }
         }
         observeConnectivity()
     }
 
-    /** Two failed probes in a row switch to offline mode; the first good one switches back and syncs. */
+    private fun observeOfflineQueue(sync: OfflineSyncCoordinator) {
+        viewModelScope.launch {
+            sessionManager.sessionFlow
+                .map { it?.staff?.storeSlug?.takeIf(String::isNotBlank) }
+                .distinctUntilChanged()
+                .collectLatest { storeSlug ->
+                    _uiState.update { it.copy(pendingOfflineCount = 0) }
+                    if (storeSlug != null) {
+                        sync.observePendingCountForStore(storeSlug).collect { count ->
+                            _uiState.update { it.copy(pendingOfflineCount = count) }
+                        }
+                    }
+                }
+        }
+    }
+
+    /** Distinguishes a disconnected network from intermittent server failures and retries queued sales on recovery. */
     private fun observeConnectivity() {
         val monitor = healthMonitor ?: return
         if (offlineSale == null) return
@@ -138,8 +158,17 @@ class PosViewModel(
                     ServerConnectionStatus.ONLINE -> {
                         failures = 0
                         if (_uiState.value.isOffline) goOnline()
+                        if (_uiState.value.pendingOfflineCount > 0 && sessionManager.getDeviceCredential() != null) {
+                            runCatchingCancellable { offlineSyncCoordinator?.syncPendingOrders() }
+                        }
                     }
-                    else -> if (++failures >= OFFLINE_AFTER_FAILED_PROBES && !_uiState.value.isOffline) goOffline()
+                    ServerConnectionStatus.NETWORK_OFFLINE, ServerConnectionStatus.INTERNET_UNVALIDATED -> {
+                        failures = 0
+                        if (!_uiState.value.isOffline) goOffline()
+                    }
+                    ServerConnectionStatus.SERVER_UNREACHABLE -> {
+                        if (++failures >= OFFLINE_AFTER_FAILED_PROBES && !_uiState.value.isOffline) goOffline()
+                    }
                 }
             }
         }
@@ -152,7 +181,6 @@ class PosViewModel(
 
     private fun goOnline() {
         _uiState.update { it.copy(isOffline = false) }
-        offlineSyncCoordinator?.let { sync -> viewModelScope.launch { runCatchingCancellable { sync.syncPendingOrders() } } }
         refreshQuote()
     }
 

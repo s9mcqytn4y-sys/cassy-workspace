@@ -65,8 +65,7 @@ class KdsViewModelTest {
     private class FakeRealtime : RealtimeEventSource {
         override val connectionState = MutableStateFlow(RealtimeConnectionState.CONNECTING)
         override val events = MutableSharedFlow<RealtimeEventEnvelope>(extraBufferCapacity = 16)
-        var started = 0
-        override fun start(scope: CoroutineScope) { started++ }
+        override fun start(scope: CoroutineScope) = Unit
     }
 
     private class FakeSettings(var mode: QRServiceMode = QRServiceMode.TABLE) : StoreGovernanceRepository {
@@ -148,13 +147,12 @@ class KdsViewModelTest {
     )
 
     @Test
-    fun noKdsPermission_failsClosedWithoutLoadingOrConnecting() = runTest(testDispatcher) {
+    fun noKdsPermission_failsClosedWithoutLoadingTickets() = runTest(testDispatcher) {
         val vm = viewModel(permissions = listOf("order.pos.create"))
 
         assertNull(vm.uiState.value.station)
         assertEquals(KdsMessage.Res(R.string.kds_error_no_station), vm.uiState.value.loadError)
         assertTrue(kds.listCalls.isEmpty())
-        assertEquals(0, realtime.started)
     }
 
     @Test
@@ -166,7 +164,6 @@ class KdsViewModelTest {
         assertEquals(KdsStation.BAR, state.station)
         assertTrue(state.canBump)
         assertEquals(listOf("b-0", "b-1"), state.tickets.map { it.id })
-        assertEquals(1, realtime.started)
         assertEquals(QRServiceMode.TABLE, state.serviceMode)
         assertEquals(NOW, state.nowMillis)
     }

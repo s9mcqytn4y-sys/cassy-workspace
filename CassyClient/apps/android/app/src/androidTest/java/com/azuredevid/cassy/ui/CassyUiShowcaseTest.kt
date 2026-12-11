@@ -721,6 +721,7 @@ class CassyUiShowcaseTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Paket Nasi Ayam Bakar").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithText(context.getString(R.string.pos_printer_configured)).assertIsDisplayed()
         val hasTabletPayCash = composeRule.onAllNodesWithText(context.getString(R.string.btn_pay_cash))
             .fetchSemanticsNodes().isNotEmpty()
         if (hasTabletPayCash) {
@@ -728,6 +729,12 @@ class CassyUiShowcaseTest {
             captureScreen("PosLandscape/PosMain", preferFullDisplay = true)
         } else {
             composeRule.onNodeWithText(context.getString(R.string.pos_mobile_view_cart)).assertIsDisplayed()
+            val amount = context.getString(R.string.cash_chip_rp, "35.200")
+            val cartSummary = context.resources.getQuantityString(R.plurals.pos_mobile_cart_items_with_total, 1, 1, amount)
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.onAllNodesWithText(cartSummary).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText(cartSummary).assertIsDisplayed()
             captureScreen("PosLandscape/PosMain", preferFullDisplay = true)
             // A transient snackbar can sit over the sticky cart bar on phones, so a single tap may
             // land on it. Keep tapping (a real touch, not a semantics action) until the sheet opens.

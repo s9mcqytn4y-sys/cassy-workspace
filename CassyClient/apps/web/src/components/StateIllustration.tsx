@@ -8,6 +8,7 @@ export type StateIllustrationKind =
   | "sessionExpired"
   | "refund"
   | "empty"
+  | "emptyMenu"
   | "error";
 
 const ILLUSTRATION_PATHS: Record<StateIllustrationKind, string> = {
@@ -18,6 +19,7 @@ const ILLUSTRATION_PATHS: Record<StateIllustrationKind, string> = {
   sessionExpired: "/brand/states/state-expired.svg",
   refund: "/brand/states/state-refund.svg",
   empty: "/brand/states/state-empty-cart.svg",
+  emptyMenu: "/brand/states/state-empty-menu.svg",
   error: "/brand/states/state-503.svg"
 };
 

@@ -242,7 +242,7 @@ class KtorPosOrderRepository(
         orders: List<DeviceOfflineOrderSyncItem>
     ): Result<List<DeviceOfflineOrderSyncOutcome>> = withContext(ioDispatcher) {
         try {
-            // Without a device credential the coordinator falls back to replaying orders one by one.
+            // Keep orders in the local queue until a registered device can sync them.
             val credential = deviceCredential()
                 ?: return@withContext Result.failure(IllegalStateException("Perangkat belum terdaftar untuk sinkron offline."))
             val baseUrl = serverSettings.getBaseUrl().trimEnd('/')

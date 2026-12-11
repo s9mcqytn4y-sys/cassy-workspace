@@ -247,7 +247,7 @@ export function OrderApp({ token }: { token: string }) {
     return <div className="p-5"><DataStateBox state="error" illustration="maintenance" title={t.maintenanceTitle} description={t.maintenanceBody} onRetry={reload} /></div>;
   }
   if (state === "failed" || !data) {
-    return <div className="p-5"><DataStateBox state="error" illustration={online ? "paymentFailed" : "offline"} title={t.loadFailedTitle} description={t.loadFailedBody} onRetry={reload} /></div>;
+    return <div className="p-5"><DataStateBox state="error" illustration={online ? "error" : "offline"} title={t.loadFailedTitle} description={t.loadFailedBody} onRetry={reload} /></div>;
   }
 
   const { table, cms } = data;
@@ -369,7 +369,7 @@ export function OrderApp({ token }: { token: string }) {
 
       <div className={`px-5 md:px-6 ${itemCount > 0 ? "pb-24" : "pb-8"}`}>
         {sections.length === 0 ? (
-          <div className="mt-4"><DataStateBox state="empty" illustration="empty" title={t.emptyTitle} description={t.emptyBody} /></div>
+          <div className="mt-4"><DataStateBox state="empty" illustration="emptyMenu" title={t.emptyTitle} description={t.emptyBody} /></div>
         ) : (
           sections.map((section) => (
             <section key={section.id} aria-labelledby={sectionId(section.id)} className="cassy-menu-section mt-7">

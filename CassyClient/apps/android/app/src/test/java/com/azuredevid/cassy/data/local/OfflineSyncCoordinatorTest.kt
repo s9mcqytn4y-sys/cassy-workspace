@@ -1,14 +1,30 @@
 package com.azuredevid.cassy.data.local
 
+import androidx.datastore.core.DataStore
+import com.azuredevid.cassy.R
+import com.azuredevid.cassy.core.hardware.PrinterPort9100Manager
+import com.azuredevid.cassy.core.security.DataStoreSessionManager
+import com.azuredevid.cassy.data.model.CatalogProduct
 import com.azuredevid.cassy.domain.model.CreatePosOrderInput
 import com.azuredevid.cassy.domain.model.InitiatePosPaymentInput
 import com.azuredevid.cassy.domain.model.InitiatePosPaymentResult
 import com.azuredevid.cassy.domain.model.PosOrder
 import com.azuredevid.cassy.domain.model.PosOrderDetail
 import com.azuredevid.cassy.domain.model.PosPaymentAttempt
+import com.azuredevid.cassy.domain.model.OfflinePinVerifier
+import com.azuredevid.cassy.domain.model.StaffIdentity
+import com.azuredevid.cassy.domain.model.StoredSession
 import com.azuredevid.cassy.domain.repository.DeviceOfflineOrderSyncItem
 import com.azuredevid.cassy.domain.repository.DeviceOfflineOrderSyncOutcome
 import com.azuredevid.cassy.domain.repository.PosOrderRepository
+import com.azuredevid.cassy.domain.repository.PrinterConfig
+import com.azuredevid.cassy.domain.repository.PrinterSettingsRepository
+import com.azuredevid.cassy.ui.designsystem.UiText
+import com.azuredevid.cassy.ui.pos.CartItem
+import com.azuredevid.cassy.ui.pos.PosOfflineSale
+import com.azuredevid.cassy.ui.pos.PosPrintDispatcher
+import com.azuredevid.cassy.ui.pos.PosUiState
+import java.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -21,6 +37,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OfflineSyncCoordinatorTest {
+
+    private class InMemoryDataStore<T>(initial: T) : DataStore<T> {
+        private val state = MutableStateFlow(initial)
+        override val data: Flow<T> = state
+        override suspend fun updateData(transform: suspend (T) -> T): T = transform(state.value).also { state.value = it }
+    }
 
     private class InMemoryOfflineOrderDao : OfflineOrderDao {
         private val items = linkedMapOf<String, OfflinePendingOrderEntity>()
@@ -72,6 +94,7 @@ class OfflineSyncCoordinatorTest {
     /** Accepts every order on the device endpoint; the online endpoints must never be used (S4-Q6). */
     private class FakePosOrderRepository : PosOrderRepository {
         val batches = mutableListOf<List<String>>()
+        var syncUnavailable = false
 
         override suspend fun createOrder(input: CreatePosOrderInput): Result<PosOrder> =
             Result.failure(AssertionError("offline orders must not go through createOrder"))
@@ -87,6 +110,7 @@ class OfflineSyncCoordinatorTest {
         ): Result<List<DeviceOfflineOrderSyncOutcome>> {
             batches.add(orders.map { it.clientOrderId })
             delay(10)
+            if (syncUnavailable) return Result.failure(java.io.IOException("Test transport unavailable"))
             return Result.success(orders.map { DeviceOfflineOrderSyncOutcome(clientOrderId = it.clientOrderId, status = "accepted") })
         }
     }
@@ -105,10 +129,65 @@ class OfflineSyncCoordinatorTest {
     )
 
     @Test
+    fun `expired device permission stops new cash sales without losing queued sales`() = runTest {
+        val outlet = "central-cafe"
+        val cashier = StaffIdentity("staff", "Kasir", role = "cashier", storeId = "store", storeSlug = outlet, storeName = "Central")
+        val expiresAt = Instant.parse("2026-12-06T10:00:00Z")
+        var now = expiresAt.minusSeconds(1)
+        val session = DataStoreSessionManager(InMemoryDataStore(StoredSession()), backgroundScope)
+        session.saveLoginSession(
+            "access", "", "", cashier,
+            deviceCredential = "paired-device",
+            offlinePinVerifier = OfflinePinVerifier(verifier = "fixture", expiresAt = expiresAt.toString())
+        )
+        val dao = InMemoryOfflineOrderDao()
+        val repo = FakePosOrderRepository()
+        val sync = OfflineSyncCoordinator(dao, repo, StandardTestDispatcher(testScheduler), activeStoreSlugProvider = { outlet })
+        val catalog = OfflinePricingSnapshot(outlet, "v1", "POS", prices = mapOf("p1" to 25_000L))
+        val pricing = OfflinePricingStore(InMemoryDataStore(catalog.copy(storeSlug = "other-outlet")))
+        val printers = object : PrinterSettingsRepository {
+            override val configFlow = MutableStateFlow(PrinterConfig())
+            override suspend fun getConfig() = configFlow.value
+            override suspend fun saveConfig(config: PrinterConfig) { configFlow.value = config }
+            override suspend fun clearConfig() { configFlow.value = PrinterConfig() }
+        }
+        val sale = PosOfflineSale(sync, pricing, session, printers, PosPrintDispatcher(PrinterPort9100Manager()), now = { now })
+        val product = CatalogProduct("p1", "Kopi", "cat", "Minuman", "", 25_000L, "", "bar")
+        val checkout = PosUiState(cart = listOf(CartItem(product)))
+        assertEquals(null, sale.quote(checkout.cart))
+        assertTrue(sale.sell(checkout, 25_000L, "shift") is PosOfflineSale.Outcome.Refused)
+        pricing.save(catalog)
+        assertTrue(sale.sell(checkout, 25_000L, "shift") is PosOfflineSale.Outcome.Queued)
+
+        now = expiresAt
+        val expired = sale.sell(checkout, 25_000L, "shift")
+        assertEquals(PosOfflineSale.Outcome.Refused(UiText.res(R.string.pos_offline_permission_expired)), expired)
+        assertEquals(1, dao.countPendingForStore(outlet))
+        assertEquals(1, sync.syncPendingOrders())
+        assertEquals(0, dao.countPendingForStore(outlet))
+    }
+
+    @Test
+    fun `reconnect retries a retained order with the same client id`() = runTest {
+        val dao = InMemoryOfflineOrderDao()
+        val repo = FakePosOrderRepository().apply { syncUnavailable = true }
+        val sync = OfflineSyncCoordinator(dao, repo, StandardTestDispatcher(testScheduler), activeStoreSlugProvider = { "central-cafe" })
+        val order = sync.enqueueWithMetadata()
+        assertEquals(0, sync.syncPendingOrders())
+        assertEquals(OfflinePendingOrderEntity.STATUS_PENDING, dao.get(order.clientOrderId)?.syncStatus)
+
+        repo.syncUnavailable = false
+        assertEquals(1, sync.syncPendingOrders())
+        assertEquals(0, sync.syncPendingOrders())
+        assertEquals(listOf(listOf(order.clientOrderId), listOf(order.clientOrderId)), repo.batches)
+        assertEquals(OfflinePendingOrderEntity.STATUS_SYNCED, dao.get(order.clientOrderId)?.syncStatus)
+    }
+
+    @Test
     fun `queued orders sync through the device endpoint and turn SYNCED`() = runTest {
         val dao = InMemoryOfflineOrderDao()
         val repo = FakePosOrderRepository()
-        val coordinator = OfflineSyncCoordinator(dao, repo, StandardTestDispatcher(testScheduler))
+        val coordinator = OfflineSyncCoordinator(dao, repo, StandardTestDispatcher(testScheduler), activeStoreSlugProvider = { "central-cafe" })
 
         val entity = coordinator.enqueueWithMetadata()
 
@@ -119,10 +198,32 @@ class OfflineSyncCoordinatorTest {
     }
 
     @Test
+    fun `revoked or signed out device retains its journal until the outlet is active again`() = runTest {
+        val dao = InMemoryOfflineOrderDao()
+        val repo = FakePosOrderRepository()
+        var activeStore: String? = "central-cafe"
+        val coordinator = OfflineSyncCoordinator(
+            dao, repo, StandardTestDispatcher(testScheduler), activeStoreSlugProvider = { activeStore }
+        )
+        val entry = coordinator.enqueueWithMetadata()
+
+        activeStore = null
+        assertEquals(0, coordinator.syncPendingOrders())
+        activeStore = "another-outlet"
+        assertEquals(0, coordinator.syncPendingOrders())
+        assertTrue(repo.batches.isEmpty())
+        assertEquals(OfflinePendingOrderEntity.STATUS_PENDING, dao.get(entry.clientOrderId)?.syncStatus)
+
+        activeStore = "central-cafe"
+        assertEquals(1, coordinator.syncPendingOrders())
+        assertEquals(listOf(listOf(entry.clientOrderId)), repo.batches)
+    }
+
+    @Test
     fun `concurrent syncs send each pending order once`() = runTest {
         val dao = InMemoryOfflineOrderDao()
         val repo = FakePosOrderRepository()
-        val coordinator = OfflineSyncCoordinator(dao, repo, StandardTestDispatcher(testScheduler))
+        val coordinator = OfflineSyncCoordinator(dao, repo, StandardTestDispatcher(testScheduler), activeStoreSlugProvider = { "central-cafe" })
         coordinator.enqueueWithMetadata()
 
         val first = launch { coordinator.syncPendingOrders() }
@@ -137,7 +238,7 @@ class OfflineSyncCoordinatorTest {
     fun `an order without shift metadata is kept as failed and never sent`() = runTest {
         val dao = InMemoryOfflineOrderDao()
         val repo = FakePosOrderRepository()
-        val coordinator = OfflineSyncCoordinator(dao, repo, StandardTestDispatcher(testScheduler))
+        val coordinator = OfflineSyncCoordinator(dao, repo, StandardTestDispatcher(testScheduler), activeStoreSlugProvider = { "central-cafe" })
         val bare = coordinator.enqueueCashOrder("central-cafe", "takeaway", null, "Budi", listOf(OfflineOrderItemPayload("p1", 1)), 50_000L)
 
         assertEquals(0, coordinator.syncPendingOrders())
@@ -150,7 +251,7 @@ class OfflineSyncCoordinatorTest {
     fun `an order without an offline number is kept as failed and never sent`() = runTest {
         val dao = InMemoryOfflineOrderDao()
         val repo = FakePosOrderRepository()
-        val coordinator = OfflineSyncCoordinator(dao, repo, StandardTestDispatcher(testScheduler))
+        val coordinator = OfflineSyncCoordinator(dao, repo, StandardTestDispatcher(testScheduler), activeStoreSlugProvider = { "central-cafe" })
         val unnumbered = coordinator.enqueueWithMetadata(number = null)
 
         assertEquals(0, coordinator.syncPendingOrders())
@@ -162,7 +263,7 @@ class OfflineSyncCoordinatorTest {
     fun `more than fifty orders go in batches the server accepts`() = runTest {
         val dao = InMemoryOfflineOrderDao()
         val repo = FakePosOrderRepository()
-        val coordinator = OfflineSyncCoordinator(dao, repo, StandardTestDispatcher(testScheduler))
+        val coordinator = OfflineSyncCoordinator(dao, repo, StandardTestDispatcher(testScheduler), activeStoreSlugProvider = { "central-cafe" })
         repeat(51) { coordinator.enqueueWithMetadata(customer = "Tamu $it") }
 
         assertEquals(51, coordinator.syncPendingOrders())
@@ -172,13 +273,13 @@ class OfflineSyncCoordinatorTest {
     @Test
     fun `enqueue stops at the order cap and at the age cap`() = runTest {
         val item = listOf(OfflineOrderItemPayload("p1", 1))
-        val byCount = OfflineSyncCoordinator(InMemoryOfflineOrderDao(), FakePosOrderRepository(), StandardTestDispatcher(testScheduler), maxOfflineOrders = 2)
+        val byCount = OfflineSyncCoordinator(InMemoryOfflineOrderDao(), FakePosOrderRepository(), StandardTestDispatcher(testScheduler), maxOfflineOrders = 2, activeStoreSlugProvider = { "central-cafe" })
         byCount.enqueueCashOrder("s", "take_away", null, "", item, 10_000L)
         byCount.enqueueCashOrder("s", "take_away", null, "", item, 10_000L)
         assertTrue(runCatching { byCount.enqueueCashOrder("s", "take_away", null, "", item, 10_000L) }.exceptionOrNull() is OfflineLimitReachedException)
 
         var now = 0L
-        val byAge = OfflineSyncCoordinator(InMemoryOfflineOrderDao(), FakePosOrderRepository(), StandardTestDispatcher(testScheduler), nowMs = { now })
+        val byAge = OfflineSyncCoordinator(InMemoryOfflineOrderDao(), FakePosOrderRepository(), StandardTestDispatcher(testScheduler), nowMs = { now }, activeStoreSlugProvider = { "central-cafe" })
         byAge.enqueueCashOrder("s", "take_away", null, "", item, 10_000L)
         now = 12 * 3_600_000L + 1
         assertTrue(runCatching { byAge.enqueueCashOrder("s", "take_away", null, "", item, 10_000L) }.exceptionOrNull() is OfflineLimitReachedException)
@@ -221,7 +322,7 @@ class OfflineSyncCoordinatorTest {
                 )
             }
         }
-        val coordinator = OfflineSyncCoordinator(dao, batchRepo, StandardTestDispatcher(testScheduler))
+        val coordinator = OfflineSyncCoordinator(dao, batchRepo, StandardTestDispatcher(testScheduler), activeStoreSlugProvider = { "central-cafe" })
         coordinator.updateOfflinePolicy(maxOrders = 50, maxHours = 6)
 
         val accepted = coordinator.enqueueCashOrder(

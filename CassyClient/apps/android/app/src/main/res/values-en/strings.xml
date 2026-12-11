@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="device_binding_rejected_title">Device access denied</string>
+    <string name="device_binding_rejected_body">Use a new pairing code from the outlet owner to continue.</string>
+    <string name="device_binding_rejected_retry">Try again</string>
+    <string name="device_binding_rejected_pair">Pair device again</string>
     <!-- App & Identity -->
     <string name="app_name">Cassy POS</string>
     <string name="a11y_cassy_logo">Cassy POS Monogram Logo</string>
@@ -11,8 +15,6 @@
     <string name="a11y_printer_settings">Printer settings</string>
 
     <!-- Hardware Status -->
-    <string name="lan_status_ok">LAN 9100: OK</string>
-    <string name="lan_status_off">LAN 9100: OFF</string>
     <string name="btn_byok_settings">BYOK</string>
     <string name="btn_pair_device">Pair</string>
 
@@ -551,7 +553,14 @@
     <string name="server_msg_network_error">Network error</string>
     <string name="server_msg_connection_refused">Connection refused</string>
     <string name="pos_mobile_view_cart">View Cart</string>
-    <string name="pos_mobile_cart_items_format">%1$d items • %2$s</string>
+    <plurals name="pos_mobile_cart_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <plurals name="pos_mobile_cart_items_with_total">
+        <item quantity="one">%1$d item · %2$s</item>
+        <item quantity="other">%1$d items · %2$s</item>
+    </plurals>
     <string name="pos_mobile_close_cart">Close Order Summary</string>
     <string name="pos_mobile_quick_cash">Cash</string>
     <string name="pos_mobile_quick_qris">QRIS</string>
@@ -821,8 +830,13 @@
     <string name="pos_rail_kitchen">Kitchen</string>
     <string name="pos_rail_settings">Settings</string>
     <string name="pos_rail_pairing">Pair</string>
-    <string name="pos_rail_printer_ok">Printer ready</string>
-    <string name="pos_rail_printer_off">Printer off</string>
+    <string name="pos_printer_configured">Printer configured</string>
+    <string name="pos_printer_not_configured">Printer not configured</string>
+    <string name="pos_server_offline">Server offline</string>
+    <plurals name="pos_offline_pending_count">
+        <item quantity="one">%1$d order waiting to sync</item>
+        <item quantity="other">%1$d orders waiting to sync</item>
+    </plurals>
     <string name="msg_generic_error">The request could not be completed. Try again.</string>
     <string name="pos_btn_reopen_tab">Reopen table bill</string>
     <string name="pos_btn_send_digital_receipt">Send digital receipt</string>
@@ -1021,6 +1035,7 @@
     <string name="pos_offline_banner">Offline mode: cash only. Totals are estimates; official figures follow once connected.</string>
     <string name="pos_offline_no_tabs">Table bills cannot be paid offline. Wait until the connection is back.</string>
     <string name="pos_offline_no_session">No cashier session found. Sign in again once connected.</string>
+    <string name="pos_offline_permission_expired">Offline cash permission is inactive. Reconnect and sign in again.</string>
     <string name="pos_offline_no_shift">Open a shift before taking cash offline.</string>
     <string name="pos_offline_unpriced">Some items or variants have no offline price. Choose the default variant, remove the item, or wait until connected.</string>
     <string name="pos_offline_short">Not enough cash. At least Rp %1$,d.</string>

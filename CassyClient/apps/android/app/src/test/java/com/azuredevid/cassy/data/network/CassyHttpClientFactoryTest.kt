@@ -3,6 +3,8 @@ package com.azuredevid.cassy.data.network
 import androidx.datastore.core.DataStore
 import com.azuredevid.cassy.core.security.DataStoreSessionManager
 import com.azuredevid.cassy.data.repository.ServerSettingsRepository
+import com.azuredevid.cassy.data.repository.KtorAuthRepository
+import com.azuredevid.cassy.domain.model.OfflinePinVerifier
 import com.azuredevid.cassy.domain.model.StaffIdentity
 import com.azuredevid.cassy.domain.model.StoredSession
 import io.ktor.client.engine.mock.MockEngine
@@ -19,6 +21,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -26,6 +29,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -123,18 +127,66 @@ class CassyHttpClientFactoryTest {
     }
 
     @Test
-    fun failedRefresh_clearsSessionFailClosed() = runTest(UnconfinedTestDispatcher()) {
-        val sessionManager = DataStoreSessionManager(dataStore = InMemorySessionDataStore(), scope = backgroundScope)
+    fun login_replacesOfflinePermissionAndPreservesTheServerDeadline() = runTest(UnconfinedTestDispatcher()) {
+        val session = DataStoreSessionManager(InMemorySessionDataStore(), scope = backgroundScope)
+        val expiresAt = Instant.parse("2027-01-01T00:00:00Z")
+        var grant = ", \"offline_pin_verifier\": {\"verifier\":\"server-fixture\",\"expires_at\":\"$expiresAt\"}"
+        val client = CassyHttpClientFactory.create(session, createSettings(), engine = MockEngine { request ->
+            if (request.url.encodedPath.endsWith("/pin/change")) {
+                respond("", HttpStatusCode.NoContent)
+            } else {
+                respond(
+                    """{"access_token":"staff-token","staff":{"id":"u1","store":{"id":"s1","slug":"kopi-senja"}}$grant}""",
+                    HttpStatusCode.OK,
+                    headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                )
+            }
+        })
+        val repo = KtorAuthRepository(client, createSettings(), session, UnconfinedTestDispatcher(testScheduler))
+        try {
+            repo.login("kopi-senja", "kasir@kopi.id", "", "482913", "paired-device").getOrThrow()
+            val paired = requireNotNull(session.currentSession())
+            assertEquals(expiresAt.toString(), paired.validOfflineVerifier(expiresAt.minusSeconds(1))?.expiresAt)
+            assertNull(paired.validOfflineVerifier(expiresAt))
+            assertNull(paired.copy(deviceCredential = null).validOfflineVerifier(expiresAt.minusSeconds(1)))
+            assertNull(paired.copy(offlinePinVerifier = OfflinePinVerifier(verifier = "legacy")).validOfflineVerifier(expiresAt.minusSeconds(1)))
+
+            grant = ""
+            repo.login("kopi-senja", "kasir@kopi.id", "", "482913", "paired-device").getOrThrow()
+            assertNull(session.currentSession()?.offlinePinVerifier)
+
+            grant = ", \"offline_pin_verifier\": {\"expires_at\":\"$expiresAt\"}"
+            repo.login("kopi-senja", "kasir@kopi.id", "", "482913", "paired-device").getOrThrow()
+            repo.changePin("482913", "682931").getOrThrow()
+            assertNull(session.currentSession()?.offlinePinVerifier)
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun failedRefresh_preservesPairingForExpiredSession() = assertRefreshRejection("SESSION_INVALID", "paired-device")
+
+    @Test
+    fun failedRefresh_clearsPairingAndOfflinePinForRevokedDevice() = assertRefreshRejection("DEVICE_INVALID", null)
+
+    private fun assertRefreshRejection(refreshCode: String, expectedCredential: String?) = runTest(UnconfinedTestDispatcher()) {
+        val dataStore = InMemorySessionDataStore()
+        val sessionManager = DataStoreSessionManager(dataStore = dataStore, scope = backgroundScope)
+        val verifier = OfflinePinVerifier(verifier = "test-verifier", updatedAt = "2026-11-13T18:00:00Z")
         sessionManager.saveLoginSession(
             accessToken = "stale-token",
             accessTokenExpiresAt = "2026-11-13T18:00:00Z",
             sessionExpiresAt = "2026-11-14T18:00:00Z",
-            staff = StaffIdentity("u1", "Kasir", "kasir@kopi.id", "cashier", "s1", "kopi-senja", "Kopi Senja")
+            staff = StaffIdentity("u1", "Kasir", "kasir@kopi.id", "cashier", "s1", "kopi-senja", "Kopi Senja"),
+            deviceCredential = "paired-device",
+            offlinePinVerifier = verifier
         )
 
         val mockEngine = MockEngine { request ->
+            val code = if (request.url.encodedPath.endsWith("/auth/staff/refresh")) refreshCode else "SESSION_INVALID"
             respond(
-                content = """{"code":"SESSION_INVALID","error":"expired"}""",
+                content = """{"code":"$code","error":"Unauthorized"}""",
                 status = HttpStatusCode.Unauthorized,
                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
             )
@@ -149,5 +201,9 @@ class CassyHttpClientFactoryTest {
         val response = client.get("https://api.abbdullaziz.online/api/v1/pos/shifts/current")
         assertEquals(HttpStatusCode.Unauthorized, response.status)
         assertNull(sessionManager.getAccessToken())
+        val stored = dataStore.data.first()
+        assertEquals(expectedCredential.orEmpty(), stored.deviceCredential.orEmpty())
+        assertEquals(verifier.takeIf { expectedCredential != null }, stored.offlinePinVerifier)
+        client.close()
     }
 }

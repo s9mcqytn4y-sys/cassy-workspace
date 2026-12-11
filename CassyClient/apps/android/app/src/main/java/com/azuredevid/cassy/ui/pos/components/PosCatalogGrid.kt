@@ -22,18 +22,17 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.RestaurantMenu
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -54,7 +53,6 @@ import com.azuredevid.cassy.ui.designsystem.CassyErrorBanner
 import com.azuredevid.cassy.ui.designsystem.CassyShimmerBox
 import com.azuredevid.cassy.ui.designsystem.CassyTextField
 import com.azuredevid.cassy.ui.designsystem.CassyToastTone
-import com.azuredevid.cassy.ui.theme.statusErrBg
 import com.azuredevid.cassy.ui.theme.statusErrFg
 import java.text.NumberFormat
 
@@ -193,13 +191,19 @@ fun PosCatalogGrid(
             displayedProducts.isEmpty() -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CassyEmptyState(
-                        icon = Icons.Rounded.RestaurantMenu,
+                        icon = ImageVector.vectorResource(R.drawable.ic_catalog_empty),
                         title = if (searchQuery.isNotBlank()) {
                             stringResource(R.string.catalog_empty_search, searchQuery)
                         } else {
                             stringResource(R.string.catalog_empty)
                         },
-                        subtitle = stringResource(R.string.catalog_empty_search_subtitle)
+                        subtitle = if (searchQuery.isNotBlank()) {
+                            stringResource(R.string.catalog_empty_search_subtitle)
+                        } else {
+                            null
+                        },
+                        actionLabel = clearSearchDesc.takeIf { searchQuery.isNotBlank() },
+                        onAction = { onSearchQueryChange("") }
                     )
                 }
             }
@@ -217,22 +221,17 @@ fun PosCatalogGrid(
                             onClick = { onProductSelected(product) },
                             enabled = available,
                             contentPadding = 0.dp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .alpha(if (available) 1f else 0.55f)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            val imageRequest = remember(context, product.imageUrl) {
-                                ImageRequest.Builder(context)
-                                    .data(product.imageUrl.takeIf { it.isNotBlank() })
-                                    .size(256)
-                                    .precision(Precision.INEXACT)
-                                    .placeholder(R.drawable.ic_catalog_no_photo)
-                                    .error(R.drawable.ic_catalog_no_photo)
-                                    .fallback(R.drawable.ic_catalog_no_photo)
-                                    .crossfade(true)
-                                    .build()
-                            }
-                            Box {
+                            if (product.imageUrl.isNotBlank()) {
+                                val imageRequest = remember(context, product.imageUrl) {
+                                    ImageRequest.Builder(context)
+                                        .data(product.imageUrl)
+                                        .size(384)
+                                        .precision(Precision.INEXACT)
+                                        .error(R.drawable.ic_catalog_no_photo)
+                                        .build()
+                                }
                                 AsyncImage(
                                     model = imageRequest,
                                     contentDescription = null,
@@ -247,51 +246,22 @@ fun PosCatalogGrid(
                                             )
                                         )
                                 )
-
-                                Surface(
-                                    shape = RoundedCornerShape(bottomEnd = CassyDimens.RadiusBadge),
-                                    color = when (product.prepStation.lowercase()) {
-                                        "bar" -> MaterialTheme.colorScheme.tertiaryContainer
-                                        "kitchen", "hot_kitchen" -> MaterialTheme.colorScheme.secondaryContainer
-                                        else -> MaterialTheme.colorScheme.surfaceVariant
-                                    },
-                                    modifier = Modifier.align(Alignment.TopStart)
-                                ) {
+                            }
+                            Column(modifier = Modifier.padding(CassyDimens.SpaceMd)) {
+                                val stationLabel = when (product.prepStation.lowercase()) {
+                                    "bar" -> stringResource(R.string.kds_station_bar)
+                                    "kitchen", "hot_kitchen" -> stringResource(R.string.kds_station_kitchen)
+                                    else -> product.categoryName
+                                }
+                                if (stationLabel.isNotBlank()) {
                                     Text(
-                                        text = when (product.prepStation.lowercase()) {
-                                            "bar" -> stringResource(R.string.kds_station_bar)
-                                            "kitchen", "hot_kitchen" -> stringResource(R.string.kds_station_kitchen)
-                                            else -> product.categoryName
-                                        },
+                                        text = stationLabel,
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = when (product.prepStation.lowercase()) {
-                                            "bar" -> MaterialTheme.colorScheme.onTertiaryContainer
-                                            "kitchen", "hot_kitchen" -> MaterialTheme.colorScheme.onSecondaryContainer
-                                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        modifier = Modifier.padding(horizontal = CassyDimens.SpaceSm, vertical = 2.dp)
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-
-                                if (!available) {
-                                    Surface(
-                                        shape = RoundedCornerShape(bottomStart = CassyDimens.RadiusBadge),
-                                        color = statusErrBg(),
-                                        modifier = Modifier.align(Alignment.TopEnd)
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.catalog_sold_out_badge),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = statusErrFg(),
-                                            modifier = Modifier.padding(horizontal = CassyDimens.SpaceSm, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            Column(modifier = Modifier.padding(CassyDimens.SpaceMd)) {
                                 Text(
                                     text = product.name,
                                     style = MaterialTheme.typography.bodyMedium,

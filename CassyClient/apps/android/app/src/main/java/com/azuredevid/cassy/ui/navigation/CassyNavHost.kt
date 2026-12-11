@@ -1,9 +1,14 @@
 package com.azuredevid.cassy.ui.navigation
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
@@ -25,13 +30,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.azuredevid.cassy.R
+import com.azuredevid.cassy.core.coroutines.runCatchingCancellable
+import com.azuredevid.cassy.data.network.RealtimeConnectionState
 import com.azuredevid.cassy.ui.designsystem.CassyDimens
+import com.azuredevid.cassy.ui.designsystem.CassyEmptyState
 import com.azuredevid.cassy.ui.theme.statusWarnFg
 import org.koin.androidx.compose.koinViewModel
 
@@ -64,23 +74,63 @@ fun CassyNavHost(
     val currentRoute = backStackEntry?.destination?.route
     val roleState by roleViewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(activeSession?.accessToken?.isNotBlank() == true) {
-        if (!activeSession?.accessToken.isNullOrBlank()) {
+    val signedIn = activeSession != null
+    val hasAccessToken = !activeSession?.accessToken.isNullOrBlank()
+    LaunchedEffect(hasAccessToken, roleState.bindingRejected) {
+        if (hasAccessToken && !roleState.bindingRejected) {
             realtimeClient.start(this)
         }
     }
 
-    // The owner can change this tablet's role at any time; check it whenever the app comes back.
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_START) roleViewModel.refresh()
+    LaunchedEffect(lifecycleOwner, signedIn, roleState.bindingRejected) {
+        if (signedIn && !roleState.bindingRejected) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                roleViewModel.refresh()
+                realtimeClient.connectionState.collect { connection ->
+                    if (connection == RealtimeConnectionState.CONNECTED) {
+                        roleViewModel.refresh()
+                    }
+                }
+            }
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(activeSession != null) {
-        if (activeSession != null) roleViewModel.refresh()
+
+    if (roleState.bindingRejected) {
+        var cleanupAttempt by remember { mutableIntStateOf(0) }
+        var cleanupComplete by remember { mutableStateOf<Boolean?>(null) }
+        LaunchedEffect(cleanupAttempt) {
+            cleanupComplete = null
+            cleanupComplete = runCatchingCancellable {
+                sessionManager.clearSession(preserveDeviceBinding = false)
+            }.isSuccess
+        }
+        Surface(modifier = modifier.fillMaxSize()) {
+            Box(contentAlignment = Alignment.Center) {
+                CassyEmptyState(
+                    icon = Icons.Rounded.Lock,
+                    title = stringResource(R.string.device_binding_rejected_title),
+                    subtitle = stringResource(R.string.device_binding_rejected_body),
+                    actionLabel = when (cleanupComplete) {
+                        true -> stringResource(R.string.device_binding_rejected_pair)
+                        false -> stringResource(R.string.device_binding_rejected_retry)
+                        null -> null
+                    },
+                    onAction = {
+                        if (cleanupComplete == true) {
+                            navController.navigate(CassyRoute.StorePairing) {
+                                popUpTo(0) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                            roleViewModel.onRejectedBindingCleared()
+                        } else {
+                            cleanupAttempt++
+                        }
+                    }
+                )
+            }
+        }
+        return
     }
 
     // RoleGate: a kds tablet lives on the KDS board, any other role on the cashier.

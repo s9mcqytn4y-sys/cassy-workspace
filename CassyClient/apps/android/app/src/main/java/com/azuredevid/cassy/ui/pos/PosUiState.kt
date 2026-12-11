@@ -33,6 +33,7 @@ data class PosUiState(
     val quoteError: UiText? = null,
     /** Server unreachable: cash only, quotes are the device estimate (S4-Q2). */
     val isOffline: Boolean = false,
+    val pendingOfflineCount: Int = 0,
     val storeName: String = "",
     val cashierName: String = "",
     val audioCueMuted: Boolean = false,

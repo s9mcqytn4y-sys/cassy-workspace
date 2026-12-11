@@ -52,3 +52,16 @@ Membungkus `device_credential` jangka panjang ke dalam QR statis di Owner Dashbo
    - `402 PLAN_LIMIT_REACHED` bila kuota perangkat paket penuh; `409 CONFLICT` bila prefix sudah dipakai.
    - Penerbitan dan penukaran tercatat di `audit_logs` (`DEVICE_PAIRING_TOKEN_ISSUED`, `DEVICE_PAIRED`) tanpa menyimpan secret.
 4. **Klien Android:** `StorePairingViewModel.parseQrPayload` sudah menerima field `pairing_token`. PR implementasi berikutnya memanggil `POST /api/v1/pos/devices/pair` sebelum login staf, menyimpan `credential` hasil penukaran lewat Tink, lalu membuang `pairing_token`. Pesan untuk kasir saat `401 PAIRING_TOKEN_INVALID`: minta QR baru ke owner.
+# Respons Android terhadap penolakan binding
+
+Android memeriksa profil pada saat aplikasi aktif dan setelah realtime tersambung. Respons HTTP 401 berkode DEVICE_INVALID dari endpoint perangkat membuat layar operasional terkunci. Penghapusan sesi, kredensial perangkat, cookie, dan PIN verifier lokal harus berhasil sebelum operator dapat membuka pairing ulang. Koneksi realtime POS/KDS mengikuti scope sesi pada navigasi utama. Penyimpanan antrean Room terpisah dari penghapusan binding.
+
+Gangguan transport atau HTTP 503 mempertahankan binding. Refresh staf yang menerima HTTP 401 berkode `DEVICE_INVALID` menghapus sesi, binding dan PIN verifier lokal. Kedaluwarsa sesi biasa mempertahankan binding agar kasir dapat masuk ulang.
+
+Migrasi `000088` menambahkan relasi opsional dari `auth_sessions` ke perangkat pada outlet yang sama. Login dengan kredensial perangkat mengunci baris perangkat sampai sesi tersimpan. Pencabutan menandai perangkat dan sesi terkait dalam satu transaksi tenant. Akses HTTP dan penukaran tiket realtime berikutnya menolak sesi tersebut. Koneksi WebSocket aktif ditutup saat pemeriksaan sesi berikutnya, dengan interval bawaan 30 detik. Sesi lama dan login tanpa kredensial perangkat tetap mengikuti aturan otorisasi serta kedaluwarsa sesi sebelumnya. Uji integrasi PostgreSQL mencakup HTTP, refresh, redeem tiket, WebSocket aktif, serta akses kasir yang sama dari perangkat lain.
+
+Backend menerbitkan verifier perangkat dengan TTL 72 jam. Android menyimpan `expires_at` bersama verifier lokal di DataStore terenkripsi. Verifier lama tanpa timestamp, timestamp tidak sah, sesi tanpa binding, dan sesi yang wajib mengganti PIN tidak memberikan izin offline. Perubahan PIN menghapus izin lokal sampai staf masuk ulang secara online. Batas lokal mengikuti jam perangkat.
+
+Izin diperiksa sebelum mencatat penjualan tunai offline dan saat PIN Owner/Manager dipakai untuk membuka pengaturan server. Penjualan tetap membutuhkan shift aktif dan snapshot katalog dari outlet yang sedang dipakai. Kedaluwarsa menghentikan penjualan offline baru dan mempertahankan pesanan yang sudah tercatat. Sinkronisasi memakai keputusan server berdasarkan kredensial perangkat serta data yang berlaku saat pesanan dibuat.
+
+Selama POS aktif, probe online mencoba kembali antrean yang tersisa. Kesalahan transport mempertahankan `PENDING` dan pengenal order yang sama. Pencabutan dari cloud diketahui saat koneksi pulih. Grant pairing offline dan pengalihan koordinator dari POS ke station cadangan masih membutuhkan protokol dan bukti di perangkat.
