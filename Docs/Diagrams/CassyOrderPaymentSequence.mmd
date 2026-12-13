@@ -71,3 +71,18 @@ sequenceDiagram
     API->>DB: Catat bukti callback untuk versi kredensial yang lolos verifikasi
     WS-->>POS: Push event order.paid & kds.ticket.created
     WS-->>Guest: Push status PAID + tautan Struk (/r/{code})
+
+    opt Kasir mengirim checkout POS
+        POS->>POS: Simpan permintaan dan kunci yang sama sebelum menghubungi server
+        POS->>API: Buat pesanan dan catat pembayaran
+        alt Server memberi hasil pasti
+            API-->>POS: Konfirmasi atau penolakan
+            POS->>POS: Selesaikan pemulihan dan tampilkan status server
+        else Respons hilang atau aplikasi ditutup
+            POS->>POS: Simpan percobaan untuk pemulihan oleh kasir
+            POS->>API: Lanjutkan permintaan yang sama dengan kunci semula
+            API-->>POS: Kembalikan hasil yang berlaku untuk percobaan itu
+            Note over POS: Pemulihan tidak mencetak ulang atau membuka laci otomatis
+        end
+        Note over POS: EDC tetap EDC. Tunai offline hanya dimulai lewat pemeriksaan izin dan shift sebelum pengiriman.
+    end

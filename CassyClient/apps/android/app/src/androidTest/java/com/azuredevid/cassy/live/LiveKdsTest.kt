@@ -146,6 +146,8 @@ class LiveKdsTest {
     private suspend fun openBoard(): KdsViewModel {
         val vm = koin.get<KdsViewModel> { parametersOf(SavedStateHandle()) }
         board = vm
+        // This test creates the board directly, so it owns the startup normally handled by CassyNavHost.
+        koin.get<CassyRealtimeClient>().start(vm.viewModelScope)
         awaitBoard(vm, RECONNECT_TIMEOUT) { !it.isLoading && it.connection == RealtimeConnectionState.CONNECTED }
         return vm
     }

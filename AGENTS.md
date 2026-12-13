@@ -7,6 +7,10 @@ Dokumen ini adalah titik masuk aturan lintas repositori di `C:\Projects\CassyWor
 Workspace integrasi ini adalah satu Git monorepo. Keputusan pengguna terbaru pada Docs/Research/CassyEvolutionDecisions.md dan CassyEvolutionRoadmap.md menggantikan batas lama tentang native-only iOS, satu modul Android, Next 15 dan Owner di luar scope. Gunakan KMP shared core dengan UI Compose/SwiftUI native, POS inti gratis dan cloud berbayar; Owner-controlled, POS-coordinated, Station-executed. Target baru tidak otomatis berarti seluruh fitur sudah diimplementasikan. Aturan uang integer, server authoritative, RLS/BYOK, rahasia, diagram-first dan CI deterministik tetap berlaku. Local ADB dilarang; emulator CI boleh. Workflow aktif ada di .github/workflows root, bukan folder .github di komponen.
 ## 1. Hirarki Dokumen Kebenaran Tunggal
 
+Mulai dari [daftar kerja Cassy SaaS](Docs/Research/CassyDevelopmentTasks.md) untuk pekerjaan harian dan [status evolusi](Docs/Research/CassyEvolutionStatus.md) untuk bukti. Gunakan Bahasa Indonesia langsung dengan hasil di awal. Buat tugas pendek dengan kata kerja, satu hasil dan kriteria selesai yang bisa dicek. Jelaskan singkatan saat pertama dipakai. Jika terhambat, sebutkan penyebab dan apa yang masih bisa dikerjakan.
+
+Untuk pekerjaan UI operasional dan Owner, baca [audit layar POS dan outline Owner](Docs/Research/CassyPosUxAndOwnerModuleAudit.md). Fixture visual Compose dipakai untuk screenshot, sedangkan Android dan Guest PWA memakai seed backend bersama untuk E2E. APK operasional membaca data outlet terikat. Gunakan UDF dan optimistic UI yang dapat dipulihkan untuk draf atau perubahan yang dapat dibalik. Pembayaran, refund, tutup shift dan pencabutan akses menunggu konfirmasi backend.
+
 1. **Global User Rules** (`~/.gemini/GEMINI.md`, `~/.claude/CLAUDE.md`): Persona kerja, gaya komunikasi Bahasa Indonesia lugas / Caveman mode, batasan keamanan kredensial, dan aturan ARTEMIS.
 2. **Root Hub Docs** (`C:\Projects\CassyWorkspace\Docs\*.md` & `Docs/Diagrams/`):
    - [MasterPrdCassy.md](Docs/MasterPrdCassy.md)

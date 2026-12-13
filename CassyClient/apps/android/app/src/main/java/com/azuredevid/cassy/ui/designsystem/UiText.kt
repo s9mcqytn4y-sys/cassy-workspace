@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.azuredevid.cassy.R
+import com.azuredevid.cassy.domain.error.DomainError
+import com.azuredevid.cassy.domain.error.DomainException
 
 /**
  * Text a ViewModel hands to the UI without holding a Context: either a string resource (so ID/EN
@@ -29,6 +32,10 @@ sealed interface UiText {
     }
 }
 
-/** The server message when it has one, otherwise the local fallback resource. */
-fun Throwable.toUiText(@StringRes fallback: Int): UiText =
-    message?.takeIf { it.isNotBlank() }?.let { UiText.Raw(it) } ?: UiText.res(fallback)
+/** Localizes connection failures and keeps other supplied messages and fallback text. */
+fun Throwable.toUiText(@StringRes fallback: Int): UiText {
+    if (this is DomainException && error is DomainError.NetworkUnavailable) {
+        return UiText.res(R.string.server_msg_network_error)
+    }
+    return message?.takeIf { it.isNotBlank() }?.let { UiText.Raw(it) } ?: UiText.res(fallback)
+}

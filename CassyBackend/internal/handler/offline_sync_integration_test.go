@@ -6,7 +6,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -272,6 +274,88 @@ func TestOfflineSyncIntegration(t *testing.T) {
 		if orderCount != 1 || payCount != 1 || cashCount != 1 {
 			t.Fatalf("exactly one order, payment and cash movement per client_order_id, got %d/%d/%d", orderCount, payCount, cashCount)
 		}
+	})
+
+	t.Run("LostSyncResponseDoesNotDuplicateCash", func(t *testing.T) {
+		// Use a real loopback connection and discard the response only after the handler completes.
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if req.Header.Get("X-Test-Drop-Response") == "1" {
+				r.ServeHTTP(httptest.NewRecorder(), req)
+				panic(http.ErrAbortHandler)
+			}
+			r.ServeHTTP(w, req)
+		}))
+		t.Cleanup(server.Close)
+		client := server.Client()
+		client.Timeout = 5 * time.Second
+		cash := order(func(o map[string]any) { o["catalog_version"] = oldVersion })
+		body, err := json.Marshal(map[string]any{"orders": []any{cash}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		send := func(drop bool) (*http.Response, error) {
+			t.Helper()
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/device/offline-orders/sync", bytes.NewReader(body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", deviceAuth)
+			if drop {
+				req.Header.Set("X-Test-Drop-Response", "1")
+			}
+			return client.Do(req)
+		}
+		if resp, err := send(true); resp != nil || !errors.Is(err, io.EOF) {
+			if resp != nil {
+				_ = resp.Body.Close()
+			}
+			t.Fatal("client must lose the first response")
+		}
+
+		var original struct {
+			ID     uuid.UUID `db:"id"`
+			Number string    `db:"order_number"`
+		}
+		inStore(func(tx *sqlx.Tx) error {
+			return tx.GetContext(ctx, &original, `SELECT id, order_number FROM orders WHERE store_id = $1 AND client_order_id = $2`, storeID, cash["client_order_id"])
+		})
+		if original.Number == "" {
+			t.Fatal("server must commit the order before the response is lost")
+		}
+
+		resp, err := send(false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var replay struct {
+			Results []result `json:"results"`
+		}
+		if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&replay) != nil || len(replay.Results) != 1 {
+			t.Fatalf("reconnect must return one result, status %d", resp.StatusCode)
+		}
+		got := replay.Results[0]
+		if got.Status != "accepted" || got.OrderID == nil || *got.OrderID != original.ID || got.OrderNumber != original.Number {
+			t.Fatal("the retry must return the original accepted order and its number")
+		}
+
+		var counts struct {
+			Orders    int `db:"orders"`
+			Payments  int `db:"payments"`
+			Movements int `db:"movements"`
+		}
+		inStore(func(tx *sqlx.Tx) error {
+			return tx.GetContext(ctx, &counts, `SELECT
+				(SELECT COUNT(*) FROM orders WHERE store_id = $1 AND client_order_id = $2) AS orders,
+				(SELECT COUNT(*) FROM payments WHERE store_id = $1 AND order_id = $3) AS payments,
+				(SELECT COUNT(*) FROM cash_movements WHERE store_id = $1 AND order_id = $3 AND shift_id = $4) AS movements`,
+				storeID, cash["client_order_id"], original.ID, opened.Shift.ID)
+		})
+		if counts.Orders != 1 || counts.Payments != 1 || counts.Movements != 1 {
+			t.Fatalf("reconnect must keep one order, payment and shift movement: %+v", counts)
+		}
+		t.Log("first response lost after commit; replay returned the original order with 1 order, 1 payment, and 1 shift movement")
 	})
 
 	var policyRejected, versionRejected uuid.UUID

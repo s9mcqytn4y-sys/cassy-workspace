@@ -4,6 +4,8 @@ Tanggal riset: 4 Desember 2026, Asia/Jakarta. Keputusan pengguna: POS inti grati
 
 ## Rekomendasi dan urutan
 
+Untuk kerja harian, mulai dari [daftar kerja Cassy SaaS](CassyDevelopmentTasks.md). Audit 11 Desember 2026 menempatkan penyiapan kandidat dan uji satu shift sebagai urutan terdekat. Tabel di bawah tetap menjadi arah pengembangan jangka panjang.
+
 Pertahankan satu modular monolith Go, satu PostgreSQL dengan RLS, native Compose/SwiftUI dan shared core KMP kecil. Owner mengatur izin, POS mengoordinasikan outlet, station menjalankan peran. UI tidak dipindahkan seluruhnya ke satu framework lintas OS. Ktor digunakan untuk klien, bukan untuk mengganti backend Go.
 
 | Tahap | Pekerjaan | Syarat selesai |

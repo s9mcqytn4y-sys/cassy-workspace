@@ -33,6 +33,7 @@ data class PosUiState(
     val quoteError: UiText? = null,
     /** Server unreachable: cash only, quotes are the device estimate (S4-Q2). */
     val isOffline: Boolean = false,
+    val pendingOfflineCount: Int = 0,
     val storeName: String = "",
     val cashierName: String = "",
     val audioCueMuted: Boolean = false,
@@ -41,6 +42,9 @@ data class PosUiState(
     val failoverAlert: UiText? = null,
     val isSubmittingOrder: Boolean = false,
     val settlementError: UiText? = null,
+    val checkoutJournalReady: Boolean = true,
+    val checkoutRecoveryPending: Boolean = false,
+    val recoveredQris: Boolean = false,
     val showCashModal: Boolean = false,
     val showEdcModal: Boolean = false,
     /** Pay-first order open in the split settlement dialog (PR 9), or null. */
@@ -92,7 +96,7 @@ data class PosUiState(
         }
 
     val isCartLocked: Boolean
-        get() = activeQrisPayment != null || isSubmittingOrder
+        get() = activeQrisPayment != null || isSubmittingOrder || !checkoutJournalReady || checkoutRecoveryPending
 
     /** The share being paid, or null when the bill is not divided. */
     val selectedSplit: TabSplit?

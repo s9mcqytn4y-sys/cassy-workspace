@@ -41,6 +41,15 @@ erDiagram
     shifts ||--o{ cash_drawers : "laci kas"
     stores ||--o{ outbox_events : "relay WebSocket"
     stores ||--o{ devices : "peran pos, kds, backoffice"
+    users ||--o{ auth_sessions : "sesi staf"
+    devices o|--o{ auth_sessions : "binding opsional dalam outlet"
+    auth_sessions {
+        uuid id PK
+        uuid store_id FK
+        uuid user_id FK
+        uuid device_id FK "nullable; store_id dan device_id"
+        timestamptz revoked_at
+    }
     stores ||--o{ display_tokens : "layar antrean TV"
     stores ||--o{ printers : "transport_type, lan_address, bluetooth_mac, copies, footer"
     printers ||--o{ print_jobs : "antrean agen cetak"

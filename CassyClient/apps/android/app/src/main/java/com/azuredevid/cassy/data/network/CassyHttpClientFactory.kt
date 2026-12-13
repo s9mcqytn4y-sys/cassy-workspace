@@ -5,6 +5,7 @@ import com.azuredevid.cassy.BuildConfig
 import com.azuredevid.cassy.core.security.SessionCookiesStorage
 import com.azuredevid.cassy.core.security.SessionManager
 import com.azuredevid.cassy.data.repository.ServerSettingsRepository
+import com.azuredevid.cassy.domain.error.DomainError
 import com.azuredevid.cassy.domain.model.StaffIdentity
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -178,7 +179,9 @@ object CassyHttpClientFactory {
 
                             // Never wipe staff session on transient offline network drops (response == null).
                             if (response != null && response.status.value in listOf(401, 403)) {
-                                sessionManager.clearSession(preserveDeviceBinding = true)
+                                val failure = HttpErrorMapper.toDomainException(response, "Sesi berakhir.")
+                                val deviceRejected = (failure.error as? DomainError.Unauthorized)?.code == "DEVICE_INVALID"
+                                sessionManager.clearSession(preserveDeviceBinding = !deviceRejected)
                             }
                             null
                         }

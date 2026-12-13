@@ -5,7 +5,6 @@ import com.azuredevid.cassy.core.security.SessionManager
 import com.azuredevid.cassy.data.network.HttpErrorMapper
 import com.azuredevid.cassy.data.network.StaffIdentityDto
 import com.azuredevid.cassy.domain.model.LocalPinVerifier
-import com.azuredevid.cassy.domain.model.OfflinePinVerifier
 import com.azuredevid.cassy.domain.model.StaffIdentity
 import com.azuredevid.cassy.domain.repository.AuthLoginResult
 import com.azuredevid.cassy.domain.repository.AuthRepository
@@ -40,11 +39,8 @@ private data class StaffLoginRequestDto(
 
 @Serializable
 private data class OfflinePinVerifierDto(
-    val verifier: String = "",
-    @SerialName("updated_at") val updatedAt: String = ""
-) {
-    fun toDomain(): OfflinePinVerifier = OfflinePinVerifier(verifier = verifier, updatedAt = updatedAt)
-}
+    @SerialName("expires_at") val expiresAt: String = ""
+)
 
 @Serializable
 private data class StaffSessionResponseDto(
@@ -153,7 +149,9 @@ class KtorAuthRepository(
 
             val dto = response.body<StaffSessionResponseDto>()
             val staff = dto.staff.toDomain()
-            val offlineVerifier = LocalPinVerifier.create(pin.trim())
+            val offlineVerifier = dto.offlinePinVerifier?.expiresAt
+                ?.takeIf { it.isNotBlank() && effectiveDeviceCred.isNotBlank() && !dto.pinChangeRequired }
+                ?.let { LocalPinVerifier.create(pin, it) }
             if (!previousStoreSlug.isNullOrBlank() &&
                 !previousStoreSlug.equals(staff.storeSlug, ignoreCase = true)
             ) {
@@ -282,7 +280,7 @@ class KtorAuthRepository(
                 return@withContext Result.failure(HttpErrorMapper.toDomainException(response, "Gagal mengubah PIN staf."))
             }
             sessionManager.updateOfflinePinVerifier(
-                verifier = LocalPinVerifier.create(newPin.trim()),
+                verifier = null,
                 pinChangeRequired = false
             )
             Result.success(Unit)

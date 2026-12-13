@@ -290,7 +290,7 @@ fun CassyErrorBanner(
 fun CassyEmptyState(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
@@ -322,14 +322,16 @@ fun CassyEmptyState(
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(CassyDimens.SpaceXs))
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(max = 360.dp)
-        )
+        if (!subtitle.isNullOrBlank()) {
+            Spacer(Modifier.height(CassyDimens.SpaceXs))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 360.dp)
+            )
+        }
         if (!actionLabel.isNullOrBlank() && onAction != null) {
             Spacer(Modifier.height(CassyDimens.SpaceLg))
             CassyPrimaryButton(

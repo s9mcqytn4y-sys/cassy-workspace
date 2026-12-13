@@ -2,6 +2,8 @@ package com.azuredevid.cassy.domain.model
 
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.time.Instant
+import java.time.format.DateTimeParseException
 import java.util.Base64
 import kotlinx.serialization.Serializable
 
@@ -19,8 +21,16 @@ data class StaffIdentity(
 @Serializable
 data class OfflinePinVerifier(
     val verifier: String = "",
-    val updatedAt: String = ""
-)
+    val updatedAt: String = "",
+    val expiresAt: String = ""
+) {
+    /** Older stored verifiers and malformed timestamps require a new online login. */
+    fun isValidAt(now: Instant): Boolean = try {
+        verifier.isNotBlank() && now.isBefore(Instant.parse(expiresAt))
+    } catch (_: DateTimeParseException) {
+        false
+    }
+}
 
 @Serializable
 data class StoredCookie(
@@ -47,6 +57,12 @@ data class StoredSession(
 ) {
     val isAuthenticated: Boolean
         get() = accessToken.isNotBlank() && staff != null && staff.storeSlug.isNotBlank()
+
+    /** Returns the current staff session's device authorization for offline actions. */
+    fun validOfflineVerifier(now: Instant = Instant.now()): OfflinePinVerifier? =
+        offlinePinVerifier?.takeIf {
+            isAuthenticated && !pinChangeRequired && !deviceCredential.isNullOrBlank() && it.isValidAt(now)
+        }
 }
 
 /**
@@ -56,20 +72,22 @@ data class StoredSession(
 object LocalPinVerifier {
     private const val PREFIX = "local-sha256:"
 
-    fun create(pin: String): OfflinePinVerifier {
+    fun create(pin: String, expiresAt: String): OfflinePinVerifier {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val saltB64 = Base64.getUrlEncoder().withoutPadding().encodeToString(salt)
         val digestB64 = hash(salt, pin.trim())
         return OfflinePinVerifier(
             verifier = "$PREFIX$saltB64$$digestB64",
-            updatedAt = System.currentTimeMillis().toString()
+            updatedAt = System.currentTimeMillis().toString(),
+            expiresAt = expiresAt
         )
     }
 
-    fun verify(pin: String, storedVerifier: String?): Boolean {
+    fun verify(pin: String, storedVerifier: OfflinePinVerifier?, now: Instant = Instant.now()): Boolean {
         val cleanPin = pin.trim()
         if (cleanPin.length != 6 || !cleanPin.all { it.isDigit() }) return false
-        val raw = storedVerifier?.trim().orEmpty()
+        if (storedVerifier == null || !storedVerifier.isValidAt(now)) return false
+        val raw = storedVerifier.verifier.trim()
         if (!raw.startsWith(PREFIX)) return false
         val parts = raw.removePrefix(PREFIX).split('$')
         if (parts.size != 2) return false

@@ -158,6 +158,11 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 		return
 	}
 	tokens, err := h.authService.Refresh(c.Request.Context(), cookie, c.Request.UserAgent(), c.ClientIP())
+	if errors.Is(err, service.ErrDeviceInvalid) {
+		h.clearRefreshCookie(c)
+		authError(c, http.StatusUnauthorized, "DEVICE_INVALID", "Perangkat ini tidak terdaftar atau sudah dicabut.")
+		return
+	}
 	if errors.Is(err, service.ErrRefreshRace) {
 		// Keep the cookie: the browser already holds the rotated one from the concurrent request.
 		authError(c, http.StatusConflict, "REFRESH_RACE", "Sesi baru saja diperbarui. Ulangi permintaan.")

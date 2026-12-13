@@ -360,13 +360,15 @@ class ServerConfigViewModelTest {
     fun adminPinUnlock_gatesAdvancedModeInProd_andBlocksWhenNoOwnerSession() = runTest(testDispatcher) {
         val repo = FakeServerSettingsRepository("https://api.abbdullaziz.online")
         var hasAdminSession = false
-        val verifier = com.azuredevid.cassy.domain.model.LocalPinVerifier.create("884422")
+        val expiresAt = java.time.Instant.parse("2027-01-01T00:00:00Z")
+        var now = expiresAt.minusSeconds(1)
+        val verifier = com.azuredevid.cassy.domain.model.LocalPinVerifier.create("884422", expiresAt.toString())
         val vm = ServerConfigViewModel(
             serverSettings = repo,
             enforceHttpsOnly = true,
             canUnlockWithPin = { hasAdminSession },
             verifyAdminPin = { pin ->
-                hasAdminSession && com.azuredevid.cassy.domain.model.LocalPinVerifier.verify(pin, verifier.verifier)
+                hasAdminSession && com.azuredevid.cassy.domain.model.LocalPinVerifier.verify(pin, verifier, now)
             }
         )
         assertFalse(vm.uiState.value.isAdvancedUnlocked)
@@ -390,6 +392,9 @@ class ServerConfigViewModelTest {
         assertFalse(vm.uiState.value.isAdvancedUnlocked)
 
         vm.onAdminPinChanged("884422")
+        now = expiresAt
+        assertFalse(vm.submitAdminPin())
+        now = expiresAt.minusSeconds(1)
         assertTrue(vm.submitAdminPin())
         assertTrue(vm.uiState.value.isAdvancedUnlocked)
         assertFalse(vm.uiState.value.showAdminPinDialog)

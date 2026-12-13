@@ -12,6 +12,7 @@ import com.azuredevid.cassy.data.local.OfflineSyncCoordinator
 import com.azuredevid.cassy.domain.repository.PrinterSettingsRepository
 import com.azuredevid.cassy.domain.model.PosOrder
 import com.azuredevid.cassy.ui.designsystem.UiText
+import java.time.Instant
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -26,7 +27,8 @@ internal class PosOfflineSale(
     private val sessionManager: SessionManager,
     private val printerSettings: PrinterSettingsRepository,
     private val printDispatcher: PosPrintDispatcher,
-    private val clock: () -> LocalTime = LocalTime::now
+    private val clock: () -> LocalTime = LocalTime::now,
+    private val now: () -> Instant = Instant::now
 ) {
     sealed interface Outcome {
         data class Queued(val number: String, val changeIdr: Long) : Outcome
@@ -34,16 +36,28 @@ internal class PosOfflineSale(
     }
 
     /** Device quote for [cart], or null when a line has no offline price. */
-    suspend fun quote(cart: List<CartItem>) = estimateOfflineCart(pricing.current(), cart)
+    suspend fun quote(cart: List<CartItem>): OfflineEstimate? {
+        val snapshot = pricing.current()
+        return snapshot.takeIf { it.storeSlug == sessionManager.getStoreSlug() }
+            ?.let { estimateOfflineCart(it, cart) }
+    }
 
     suspend fun sell(snapshot: PosUiState, tenderedIdr: Long, shiftId: String?): Outcome {
         if (snapshot.tableId != null) return refused(R.string.pos_offline_no_tabs)
-        val staff = sessionManager.currentSession()?.staff ?: return refused(R.string.pos_offline_no_session)
+        val session = sessionManager.currentSession()
+        val staff = session?.staff ?: return refused(R.string.pos_offline_no_session)
         if (shiftId.isNullOrBlank()) return refused(R.string.pos_offline_no_shift)
         val catalog = pricing.current()
+        if (catalog.storeSlug != staff.storeSlug) return refused(R.string.pos_offline_unpriced)
         val estimate = estimateOfflineCart(catalog, snapshot.cart)
             ?: return refused(R.string.pos_offline_unpriced)
         if (tenderedIdr < estimate.cashDue) return Outcome.Refused(UiText.res(R.string.pos_offline_short, estimate.cashDue))
+        val active = sessionManager.currentSession()
+        if (active == null || active.staff != staff || active.deviceCredential != session.deviceCredential ||
+            active.validOfflineVerifier(now()) == null
+        ) {
+            return refused(R.string.pos_offline_permission_expired)
+        }
 
         // A local number for the slip and the kitchen; the server assigns the official one at sync (OF6).
         val number = catalog.devicePrefix + "-" + clock().format(LOCAL_NUMBER)

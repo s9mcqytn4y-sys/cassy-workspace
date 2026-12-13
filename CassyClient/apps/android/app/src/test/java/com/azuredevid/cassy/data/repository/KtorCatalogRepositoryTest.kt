@@ -2,6 +2,9 @@ package com.azuredevid.cassy.data.repository
 
 import androidx.datastore.core.DataStore
 import com.azuredevid.cassy.core.security.DataStoreSessionManager
+import com.azuredevid.cassy.data.local.CachedCategoryEntity
+import com.azuredevid.cassy.data.local.CachedProductEntity
+import com.azuredevid.cassy.data.local.CatalogCacheDao
 import com.azuredevid.cassy.data.model.ProductUpsertInput
 import com.azuredevid.cassy.data.network.CassyHttpClientFactory
 import com.azuredevid.cassy.domain.model.StaffIdentity
@@ -17,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.runTest
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -41,6 +45,40 @@ class KtorCatalogRepositoryTest {
     private class FakeServerSettings(private val url: String = "https://api.cassy.test") : ServerSettingsRepository {
         override fun getBaseUrl(): String = url
         override fun setBaseUrl(url: String) = Unit
+    }
+
+    @Test
+    fun staffCatalogUsesOutletCacheOnlyWhenTheConnectionFails() = runTest {
+        val cache = object : CatalogCacheDao {
+            override suspend fun getCategories(storeSlug: String): List<CachedCategoryEntity> {
+                assertEquals("pilot-outlet", storeSlug)
+                return listOf(CachedCategoryEntity("drinks", storeSlug, "Minuman", 1, true, 1))
+            }
+            override suspend fun getProducts(storeSlug: String) = emptyList<CachedProductEntity>()
+            override suspend fun insertCategories(categories: List<CachedCategoryEntity>) = Unit
+            override suspend fun insertProducts(products: List<CachedProductEntity>) = Unit
+            override suspend fun clearCategories(storeSlug: String) = Unit
+            override suspend fun clearProducts(storeSlug: String) = Unit
+            override suspend fun clearAllCategories() = Unit
+            override suspend fun clearAllProducts() = Unit
+        }
+        for (failure in listOf(IOException("offline"), IllegalStateException("invalid response"))) {
+            val settings = FakeServerSettings()
+            val session = DataStoreSessionManager(InMemorySessionDataStore(), backgroundScope)
+            val engine = MockEngine { throw failure }
+            CassyHttpClientFactory.create(session, settings, engine).use { client ->
+                val repo = KtorCatalogRepository(
+                    httpClient = client, serverSettings = settings, catalogCacheDao = cache,
+                    storeSlugProvider = { "pilot-outlet" }
+                )
+                val result = repo.getStaffCatalog()
+                if (failure is IOException) {
+                    assertEquals("drinks", result.getOrThrow().categories.single().id)
+                } else {
+                    assertTrue(result.isFailure)
+                }
+            }
+        }
     }
 
     @Test

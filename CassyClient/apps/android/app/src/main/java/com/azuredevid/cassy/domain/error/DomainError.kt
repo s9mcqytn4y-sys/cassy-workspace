@@ -3,7 +3,7 @@ package com.azuredevid.cassy.domain.error
 sealed interface DomainError {
     val message: String
 
-    data class Unauthorized(override val message: String) : DomainError
+    data class Unauthorized(override val message: String, val code: String? = null) : DomainError
     data class Forbidden(override val message: String) : DomainError
     data class Conflict(override val message: String, val code: String? = null) : DomainError
     data class Validation(

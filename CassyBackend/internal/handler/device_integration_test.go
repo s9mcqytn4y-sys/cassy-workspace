@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,12 +14,14 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/gorilla/websocket"
 	"github.com/jmoiron/sqlx"
 	"github.com/s9mcqytn4y-sys/cassy-backend/internal/config"
 	"github.com/s9mcqytn4y-sys/cassy-backend/internal/handler"
 	"github.com/s9mcqytn4y-sys/cassy-backend/internal/pkg/auth"
 	"github.com/s9mcqytn4y-sys/cassy-backend/internal/pkg/database"
 	"github.com/s9mcqytn4y-sys/cassy-backend/internal/pkg/rbac"
+	"github.com/s9mcqytn4y-sys/cassy-backend/internal/realtime"
 	"github.com/s9mcqytn4y-sys/cassy-backend/internal/repository/postgres"
 	"github.com/s9mcqytn4y-sys/cassy-backend/internal/service"
 )
@@ -47,9 +50,20 @@ func TestDeviceIntegration(t *testing.T) {
 	})
 	ah := handler.NewAuthHandler(authSvc)
 	dh := handler.NewDeviceHandler(service.NewDeviceService(db, service.NewCatalogService(db)))
+	hub := realtime.NewHub(nil)
+	hub.SetLimits(realtime.DefaultLimits, 30*time.Millisecond)
+	go hub.Run()
+	t.Cleanup(hub.Shutdown)
+	rh := handler.NewRealtimeHandler(hub, service.NewRealtimeService(db))
 
 	r := gin.New()
 	r.POST("/login", ah.Login)
+	r.POST("/refresh", ah.Refresh)
+	r.GET("/me", ah.RequireStaff(), ah.Me)
+	r.POST("/ws-ticket", ah.RequireStaff(), rh.IssueStaffTicket)
+	r.GET("/ws", rh.Connect)
+	server := httptest.NewServer(r)
+	t.Cleanup(server.Close)
 	devices := r.Group("/store/devices", ah.RequirePermission(rbac.DeviceManage))
 	devices.GET("", dh.ListDevices)
 	devices.POST("", dh.RegisterDevice)
@@ -72,9 +86,10 @@ func TestDeviceIntegration(t *testing.T) {
 		return w
 	}
 	type session struct {
-		AccessToken string                      `json:"access_token"`
-		Verifier    *service.OfflinePINVerifier `json:"offline_pin_verifier"`
-		Code        string                      `json:"code"`
+		AccessToken  string                      `json:"access_token"`
+		Verifier     *service.OfflinePINVerifier `json:"offline_pin_verifier"`
+		Code         string                      `json:"code"`
+		RefreshToken string
 	}
 	login := func(email, credential string) (int, session) {
 		t.Helper()
@@ -85,6 +100,11 @@ func TestDeviceIntegration(t *testing.T) {
 		res := call("POST", "/login", "", body)
 		var s session
 		_ = json.Unmarshal(res.Body.Bytes(), &s)
+		for _, cookie := range res.Result().Cookies() {
+			if cookie.Name == handler.RefreshCookieName {
+				s.RefreshToken = cookie.Value
+			}
+		}
 		return res.Code, s
 	}
 	bearer := func(email string) string {
@@ -107,6 +127,7 @@ func TestDeviceIntegration(t *testing.T) {
 	prefix := "T" + strings.ToUpper(strings.ReplaceAll(uuid.NewString(), "-", "")[:3])
 
 	var device service.Device
+	var bound session
 	t.Run("OwnerRegistersDevice", func(t *testing.T) {
 		if res := call("POST", "/store/devices", cashier, map[string]any{"name": "Kasir 1", "prefix": prefix}); res.Code != http.StatusForbidden {
 			t.Fatalf("cashier must not register devices, got %d", res.Code)
@@ -219,6 +240,7 @@ func TestDeviceIntegration(t *testing.T) {
 		if code != http.StatusOK || s.Verifier == nil {
 			t.Fatalf("a device login must carry a verifier: %d %+v", code, s)
 		}
+		bound = s
 		if !strings.HasPrefix(s.Verifier.Verifier, "$argon2id$v=19$m=65536,t=3,p=1$") {
 			t.Fatalf("the verifier must use the W19 parameters: %q", s.Verifier.Verifier)
 		}
@@ -248,11 +270,86 @@ func TestDeviceIntegration(t *testing.T) {
 		if res := call("POST", "/store/devices/"+device.ID.String()+"/revoke", cashier, nil); res.Code != http.StatusForbidden {
 			t.Fatalf("cashier must not revoke devices, got %d", res.Code)
 		}
+		otherPrefix := "T" + strings.ToUpper(strings.ReplaceAll(uuid.NewString(), "-", "")[:3])
+		registered := call("POST", "/store/devices", owner, map[string]any{"name": "Kasir cadangan", "prefix": otherPrefix})
+		var otherDevice service.Device
+		if registered.Code != http.StatusCreated || json.Unmarshal(registered.Body.Bytes(), &otherDevice) != nil {
+			t.Fatalf("register sibling device: status %d", registered.Code)
+		}
+		t.Cleanup(func() {
+			call("POST", "/store/devices/"+otherDevice.ID.String()+"/revoke", owner, nil)
+		})
+		status, sibling := login(cashierEmail, otherDevice.Credential)
+		if status != http.StatusOK {
+			t.Fatalf("login sibling: status %d", status)
+		}
+		unbound := bearer(cashierEmail)
+		issueTicket := func(access string) string {
+			t.Helper()
+			res := call("POST", "/ws-ticket", "Bearer "+access, nil)
+			var ticket service.WSTicket
+			if res.Code != http.StatusCreated || json.Unmarshal(res.Body.Bytes(), &ticket) != nil || ticket.Ticket == "" {
+				t.Fatalf("issue realtime ticket: status %d", res.Code)
+			}
+			return ticket.Ticket
+		}
+		wsURL := "ws" + strings.TrimPrefix(server.URL, "http") + "/ws?ticket="
+		pendingTicket := issueTicket(bound.AccessToken)
+		conn, _, err := websocket.DefaultDialer.Dial(wsURL+issueTicket(bound.AccessToken), nil)
+		if err != nil {
+			t.Fatalf("open realtime connection before revoke: %v", err)
+		}
+		defer conn.Close()
+
 		for range 2 { // idempotent
 			if res := call("POST", "/store/devices/"+device.ID.String()+"/revoke", owner, nil); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), "revoked_at") {
 				t.Fatalf("revoke failed: %d: %s", res.Code, res.Body.String())
 			}
 		}
+		if res := call("GET", "/me", "Bearer "+bound.AccessToken, nil); res.Code != http.StatusUnauthorized {
+			t.Fatalf("access token of revoked device: status %d", res.Code)
+		}
+		for _, authz := range []string{"Bearer " + sibling.AccessToken, unbound} {
+			if res := call("GET", "/me", authz, nil); res.Code != http.StatusOK {
+				t.Fatalf("unaffected session lost access: status %d", res.Code)
+			}
+		}
+		if bound.RefreshToken == "" || sibling.RefreshToken == "" {
+			t.Fatal("expected refresh cookies for both device sessions")
+		}
+		if _, err := authSvc.Refresh(ctx, bound.RefreshToken, "", ""); !errors.Is(err, service.ErrDeviceInvalid) {
+			t.Fatalf("revoked session refresh: %v", err)
+		}
+		refreshReq := httptest.NewRequest(http.MethodPost, "/refresh", nil)
+		refreshReq.Header.Set(handler.CSRFHeader, "1")
+		refreshReq.AddCookie(&http.Cookie{Name: handler.RefreshCookieName, Value: bound.RefreshToken})
+		refreshResponse := httptest.NewRecorder()
+		r.ServeHTTP(refreshResponse, refreshReq)
+		if refreshResponse.Code != http.StatusUnauthorized || !strings.Contains(refreshResponse.Body.String(), "DEVICE_INVALID") {
+			t.Fatalf("refresh must identify the rejected device binding: status %d", refreshResponse.Code)
+		}
+		if _, err := authSvc.Refresh(ctx, sibling.RefreshToken, "", ""); err != nil {
+			t.Fatalf("sibling session refresh: %v", err)
+		}
+		if staleConn, response, dialErr := websocket.DefaultDialer.Dial(wsURL+pendingTicket, nil); dialErr == nil {
+			staleConn.Close()
+			t.Fatal("a ticket issued before revoke must not open another connection")
+		} else if response == nil || response.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("pending ticket rejection: %v", dialErr)
+		} else {
+			response.Body.Close()
+		}
+		if err := conn.SetReadDeadline(time.Now().Add(3 * time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := conn.ReadMessage(); !websocket.IsCloseError(err, websocket.CloseNormalClosure, websocket.CloseGoingAway, websocket.CloseAbnormalClosure, websocket.CloseNoStatusReceived) {
+			t.Fatalf("active connection must close after revoke: %v", err)
+		}
+		siblingConn, _, err := websocket.DefaultDialer.Dial(wsURL+issueTicket(sibling.AccessToken), nil)
+		if err != nil {
+			t.Fatalf("sibling device WebSocket: %v", err)
+		}
+		siblingConn.Close()
 		if res := call("GET", "/device/catalog", deviceAuth, nil); res.Code != http.StatusUnauthorized {
 			t.Fatalf("a revoked device must be 401, got %d", res.Code)
 		}

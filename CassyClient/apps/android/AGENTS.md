@@ -8,6 +8,7 @@ The 4 December 2026 user decision adds `:shared` at `../../packages/shared` to `
 Local ADB/device automation remains prohibited by the current user decision. Use emulator CI and manual physical-device acceptance. Do not follow the historical local-emulator commands below in this session.
 
 ## Rules
+- Roadmap layar, sumber seed dan kriteria state ada di [audit POS dan Owner](../../../Docs/Research/CassyPosUxAndOwnerModuleAudit.md). Bedakan hasil pencarian kosong, outlet tanpa katalog, refresh cache, dan error. Gunakan foto asli katalog jika tersedia dan kartu teks ringkas jika URL kosong.
 - Totals come from `POST /api/v1/pos/orders/quote` (`OrderQuoteRepository`). Never compute tax or service on the device.
 - Theme colours must match `packages/design-tokens/tokens.json`; no Espresso & Crema values.
 - Material 3 Skill (`hamen/material-3-skill`, installed under `.agents/skills/material-3`): follow MD3 Compose-first component anatomy, tonal surface elevation (not heavy shadows), adaptive window size classes, and `8dp` spacing scale while keeping brand colors locked to `CassyTheme` (`packages/design-tokens/tokens.json`).

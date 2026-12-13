@@ -263,7 +263,7 @@ func (s *DeviceService) UpdateDevice(ctx context.Context, actor *AuthenticatedSt
 	return &d, nil
 }
 
-// RevokeDevice stops the device credential at once and drops its PIN verifier records. Idempotent.
+// RevokeDevice closes the binding and its staff sessions and removes its PIN verifier records.
 func (s *DeviceService) RevokeDevice(ctx context.Context, actor *AuthenticatedStaff, id uuid.UUID) (*Device, error) {
 	if err := requireDeviceManage(actor); err != nil {
 		return nil, err
@@ -284,6 +284,10 @@ func (s *DeviceService) RevokeDevice(ctx context.Context, actor *AuthenticatedSt
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM device_pin_verifiers WHERE store_id = $1 AND device_id = $2`, storeID, id); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE auth_sessions SET revoked_at = $3, revoked_reason = 'admin_revoke'
+			WHERE store_id = $1 AND device_id = $2 AND revoked_at IS NULL`, storeID, id, now); err != nil {
 			return err
 		}
 		return s.audit(ctx, tx, actor, "DEVICE_REVOKED", "Perangkat POS dicabut", id, map[string]any{"name": d.Name, "prefix": d.Prefix})

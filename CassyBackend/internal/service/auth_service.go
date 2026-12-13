@@ -217,9 +217,10 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput) (*SessionTokens,
 			return s.recordFailedPIN(ctx, tx, user, now, in.ClientIP)
 		}
 
+		var deviceID *uuid.UUID
 		if in.DeviceCredential != "" {
-			ok, err := s.recordVerifierIssueTx(ctx, tx, user, in.DeviceCredential, now)
-			if err != nil || !ok {
+			deviceID, err = s.recordVerifierIssueTx(ctx, tx, user, in.DeviceCredential, now)
+			if err != nil || deviceID == nil {
 				loginErr = ErrDeviceInvalid
 				return err
 			}
@@ -231,7 +232,7 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput) (*SessionTokens,
 				return err
 			}
 		}
-		tokens, err = s.openSession(ctx, tx, user, now, in.UserAgent, in.ClientIP)
+		tokens, err = s.openSession(ctx, tx, user, now, in.UserAgent, in.ClientIP, deviceID)
 		if err != nil {
 			return err
 		}
@@ -257,29 +258,36 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput) (*SessionTokens,
 }
 
 // recordVerifierIssueTx checks the device credential belongs to the user's store and records the
-// verifier issue (who, which device, until when). false when the credential is invalid or revoked.
-func (s *AuthService) recordVerifierIssueTx(ctx context.Context, tx *sqlx.Tx, user *domain.User, credential string, now time.Time) (bool, error) {
+// verifier issue (who, which device, until when). A nil ID means the binding was rejected.
+func (s *AuthService) recordVerifierIssueTx(ctx context.Context, tx *sqlx.Tx, user *domain.User, credential string, now time.Time) (*uuid.UUID, error) {
 	storeID, deviceID, secret, ok := parseRefreshToken(credential)
 	if !ok || storeID != user.StoreID {
-		return false, nil
+		return nil, nil
 	}
 	device, err := authenticateDeviceTx(ctx, tx, storeID, deviceID, secret, now)
 	if errors.Is(err, ErrDeviceInvalid) {
-		return false, nil
+		return nil, nil
 	}
 	if err != nil {
-		return false, err
+		return nil, err
+	}
+	// Hold the device row until session insertion commits so revoke cannot miss a concurrent login.
+	if err := loadDeviceForUpdate(ctx, tx, storeID, deviceID, device); err != nil {
+		return nil, err
+	}
+	if device.RevokedAt != nil {
+		return nil, nil
 	}
 	expires := now.Add(OfflineVerifierTTL)
 	if _, err := tx.ExecContext(ctx, `INSERT INTO device_pin_verifiers (store_id, device_id, user_id, issued_at, expires_at)
 		VALUES ($1, $2, $3, $4, $5) ON CONFLICT (store_id, device_id, user_id)
 		DO UPDATE SET issued_at = EXCLUDED.issued_at, expires_at = EXCLUDED.expires_at`,
 		storeID, deviceID, user.ID, now, expires); err != nil {
-		return false, err
+		return nil, err
 	}
 	meta, _ := json.Marshal(map[string]any{"device_id": deviceID, "prefix": device.Prefix, "expires_at": expires})
 	actorID := user.ID
-	return true, s.repo.InsertAuditLog(ctx, tx, &domain.AuditLog{
+	return &deviceID, s.repo.InsertAuditLog(ctx, tx, &domain.AuditLog{
 		StoreID: storeID, ActorID: &actorID, ActorName: user.FullName, Action: "DEVICE_PIN_VERIFIER_ISSUED",
 		Reason: "Verifier PIN offline diterbitkan ke perangkat " + device.Prefix, ReferenceID: deviceID.String(), Metadata: string(meta),
 	})
@@ -311,7 +319,7 @@ func (s *AuthService) recordFailedPIN(ctx context.Context, tx *sqlx.Tx, user *do
 	})
 }
 
-func (s *AuthService) openSession(ctx context.Context, tx *sqlx.Tx, user *domain.User, now time.Time, userAgent, clientIP string) (*SessionTokens, error) {
+func (s *AuthService) openSession(ctx context.Context, tx *sqlx.Tx, user *domain.User, now time.Time, userAgent, clientIP string, deviceID *uuid.UUID) (*SessionTokens, error) {
 	secret, secretHash, err := newRefreshSecret()
 	if err != nil {
 		return nil, err
@@ -320,6 +328,7 @@ func (s *AuthService) openSession(ctx context.Context, tx *sqlx.Tx, user *domain
 		ID:               uuid.New(),
 		StoreID:          user.StoreID,
 		UserID:           user.ID,
+		DeviceID:         deviceID,
 		RefreshTokenHash: secretHash,
 		CreatedAt:        now,
 		ExpiresAt:        now.Add(s.policy.RefreshTokenTTL),
@@ -388,6 +397,11 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken, userAgent, clie
 			return err
 		}
 		if session.RevokedAt != nil {
+			if session.DeviceID != nil && session.RevokedReason != nil && *session.RevokedReason == "admin_revoke" &&
+				(constantTimeEqual(presented, session.RefreshTokenHash) ||
+					(session.PreviousRefreshTokenHash != "" && constantTimeEqual(presented, session.PreviousRefreshTokenHash))) {
+				refreshErr = ErrDeviceInvalid
+			}
 			return nil
 		}
 		switch {

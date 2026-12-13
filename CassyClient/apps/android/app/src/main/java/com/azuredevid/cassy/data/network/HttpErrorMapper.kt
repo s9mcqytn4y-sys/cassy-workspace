@@ -30,7 +30,7 @@ object HttpErrorMapper {
             ?: fallbackMessage
 
         val error = when (response.status) {
-            HttpStatusCode.Unauthorized -> DomainError.Unauthorized(message)
+            HttpStatusCode.Unauthorized -> DomainError.Unauthorized(message, parsed?.code)
             HttpStatusCode.Forbidden -> DomainError.Forbidden(message)
             HttpStatusCode.Conflict -> DomainError.Conflict(message, parsed?.code)
             HttpStatusCode.BadRequest, HttpStatusCode.UnprocessableEntity ->

@@ -71,8 +71,9 @@ fun CassyModalDialog(
     ) {
         Surface(
             modifier = modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = maxWidth),
+                .padding(horizontal = CassyDimens.SpaceMd)
+                .widthIn(max = maxWidth)
+                .fillMaxWidth(),
             shape = RoundedCornerShape(CassyDimens.RadiusModal),
             color = MaterialTheme.colorScheme.surface,
             shadowElevation = CassyDimens.ElevationModal,

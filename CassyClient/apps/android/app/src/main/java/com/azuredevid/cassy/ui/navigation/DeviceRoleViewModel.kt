@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.azuredevid.cassy.domain.repository.DeviceProfileRepository
+import com.azuredevid.cassy.domain.repository.DeviceBindingRejected
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +22,8 @@ import kotlinx.coroutines.launch
 data class DeviceRoleUiState(
     val home: DeviceHome = DeviceHome.POS,
     val held: Boolean = false,
-    val splitBillEnabled: Boolean = true
+    val splitBillEnabled: Boolean = true,
+    val bindingRejected: Boolean = false
 )
 
 enum class DeviceHome { POS, KDS }
@@ -41,11 +43,16 @@ class DeviceRoleViewModel(
 
     /** Called when the app comes to the foreground; a held switch keeps rechecking until it is clear. */
     fun refresh() {
+        if (_uiState.value.bindingRejected) return
         job?.cancel()
         job = viewModelScope.launch {
             while (true) {
-                // Unpaired or unreachable: stay where the tablet already is.
-                val profile = profiles.profile().getOrNull() ?: return@launch
+                val result = profiles.profile()
+                if (result.exceptionOrNull() is DeviceBindingRejected) {
+                    _uiState.value = _uiState.value.copy(bindingRejected = true)
+                    return@launch
+                }
+                val profile = result.getOrNull() ?: return@launch
                 val splitBill = profile.features[FEATURE_SPLIT_BILL] ?: true
                 if (profile.role != ROLE_KDS) {
                     _uiState.value = DeviceRoleUiState(DeviceHome.POS, splitBillEnabled = splitBill)
@@ -57,6 +64,11 @@ class DeviceRoleViewModel(
                 delay(recheckMs)
             }
         }
+    }
+
+    /** Starts a fresh role check after the rejected credentials are removed. */
+    fun onRejectedBindingCleared() {
+        _uiState.value = DeviceRoleUiState()
     }
 
     private companion object {

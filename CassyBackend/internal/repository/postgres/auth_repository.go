@@ -117,14 +117,14 @@ func (r *AuthRepository) InsertAuthSession(ctx context.Context, tx *sqlx.Tx, s *
 	}
 	return tx.QueryRowxContext(ctx, `
 		INSERT INTO auth_sessions (
-			id, store_id, user_id, refresh_token_hash, created_at, last_used_at, expires_at, user_agent, client_ip
-		) VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8)
+			id, store_id, user_id, refresh_token_hash, created_at, last_used_at, expires_at, user_agent, client_ip, device_id
+		) VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8, $9)
 		RETURNING created_at
-	`, s.ID, s.StoreID, s.UserID, s.RefreshTokenHash, s.CreatedAt, s.ExpiresAt, s.UserAgent, s.ClientIP).Scan(&s.CreatedAt)
+	`, s.ID, s.StoreID, s.UserID, s.RefreshTokenHash, s.CreatedAt, s.ExpiresAt, s.UserAgent, s.ClientIP, s.DeviceID).Scan(&s.CreatedAt)
 }
 
 const authSessionColumns = `id, store_id, user_id, refresh_token_hash, previous_refresh_token_hash,
-	created_at, last_used_at, expires_at, revoked_at, revoked_reason, user_agent, client_ip`
+	created_at, last_used_at, expires_at, revoked_at, revoked_reason, user_agent, client_ip, device_id`
 
 func (r *AuthRepository) GetAuthSessionForUpdate(ctx context.Context, tx *sqlx.Tx, storeID, sessionID uuid.UUID) (*domain.AuthSession, error) {
 	return r.getAuthSession(ctx, tx, storeID, sessionID, " FOR UPDATE")

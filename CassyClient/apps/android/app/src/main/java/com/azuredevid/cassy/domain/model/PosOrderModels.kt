@@ -1,5 +1,8 @@
 package com.azuredevid.cassy.domain.model
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class CreatePosOrderItemInput(
     val productId: String,
     val quantity: Int,
@@ -7,6 +10,7 @@ data class CreatePosOrderItemInput(
     val variantId: String? = null
 )
 
+@Serializable
 data class CreatePosOrderInput(
     val idempotencyKey: String,
     val tableNumber: String? = null,
@@ -54,6 +58,7 @@ data class PosOrder(
     val items: List<PosOrderItem> = emptyList()
 )
 
+@Serializable
 data class InitiatePosPaymentInput(
     val orderId: String,
     val idempotencyKey: String,

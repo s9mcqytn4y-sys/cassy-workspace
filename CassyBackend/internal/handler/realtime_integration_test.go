@@ -342,17 +342,25 @@ func TestRealtimeIteration5cIntegration(t *testing.T) {
 		}
 	})
 
+	// Both guest scenarios require an open shift. Close it after both have finished.
+	owner := login("central-cafe", "abdulaziz543333@gmail.com")
+	drawerResponse := call("POST", "/pos/drawers", owner, "", map[string]any{"name": "Laci RT " + uuid.NewString()[:6]})
+	var drawer domain.CashDrawer
+	if drawerResponse.Code != http.StatusCreated || json.Unmarshal(drawerResponse.Body.Bytes(), &drawer) != nil || drawer.ID == uuid.Nil {
+		t.Fatalf("failed to create realtime test drawer: %d", drawerResponse.Code)
+	}
+	shiftResponse := call("POST", "/pos/shifts", owner, "", map[string]any{"drawer_id": drawer.ID, "opening_float": 0})
+	var opened struct {
+		Shift domain.Shift `json:"shift"`
+	}
+	if shiftResponse.Code != http.StatusCreated || json.Unmarshal(shiftResponse.Body.Bytes(), &opened) != nil || opened.Shift.ID == uuid.Nil {
+		t.Fatalf("failed to open realtime test shift: %d", shiftResponse.Code)
+	}
+	t.Cleanup(func() {
+		call("POST", fmt.Sprintf("/pos/shifts/%s/force-close", opened.Shift.ID), owner, "", map[string]any{"reason": "Akhir test realtime"})
+	})
+
 	t.Run("GuestSeesOnlyOwnOrderWithMinimalPayload", func(t *testing.T) {
-		owner := login("central-cafe", "abdulaziz543333@gmail.com")
-		var drawer domain.CashDrawer
-		_ = json.Unmarshal(call("POST", "/pos/drawers", owner, "", map[string]any{"name": "Laci RT " + uuid.NewString()[:6]}).Body.Bytes(), &drawer)
-		var opened struct {
-			Shift domain.Shift `json:"shift"`
-		}
-		_ = json.Unmarshal(call("POST", "/pos/shifts", owner, "", map[string]any{"drawer_id": drawer.ID, "opening_float": 0}).Body.Bytes(), &opened)
-		t.Cleanup(func() {
-			call("POST", fmt.Sprintf("/pos/shifts/%s/force-close", opened.Shift.ID), owner, "", map[string]any{"reason": "Akhir test realtime"})
-		})
 		cookie := newGuest()
 		tk := ticket("/public/guest/ws-ticket", "", cookie)
 		if len(tk.Channels) != 1 || !strings.HasPrefix(tk.Channels[0], realtime.ChannelGuestPrefix) {

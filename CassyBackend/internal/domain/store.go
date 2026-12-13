@@ -71,6 +71,7 @@ type AuthSession struct {
 	ID                       uuid.UUID  `db:"id"`
 	StoreID                  uuid.UUID  `db:"store_id"`
 	UserID                   uuid.UUID  `db:"user_id"`
+	DeviceID                 *uuid.UUID `db:"device_id"`
 	RefreshTokenHash         string     `db:"refresh_token_hash"`
 	PreviousRefreshTokenHash string     `db:"previous_refresh_token_hash"`
 	CreatedAt                time.Time  `db:"created_at"`

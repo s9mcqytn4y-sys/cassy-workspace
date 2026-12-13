@@ -38,6 +38,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -158,10 +159,13 @@ class Phase2And3IntegrityTest {
         coordinator.enqueueCashOrder("store-beta", "takeaway", null, "Guest-Beta", listOf(OfflineOrderItemPayload("p2", 1)), 30_000L,
             cashierId = "cashier-beta", shiftId = "shift-beta", catalogVersion = "catalog-beta", offlineQueueNumber = "BETA-1")
 
+        assertEquals(1, coordinator.observePendingCountForStore("store-alpha").first())
+        assertEquals(1, coordinator.observePendingCountForStore("store-beta").first())
         val countAlpha = coordinator.syncPendingOrders()
         assertEquals(1, countAlpha)
         assertEquals(listOf("Guest-Alpha"), syncedOrderSlugs)
-        assertEquals(1, dao.countPendingForStore("store-beta"))
+        assertEquals(0, coordinator.observePendingCountForStore("store-alpha").first())
+        assertEquals(1, coordinator.observePendingCountForStore("store-beta").first())
     }
 
     @Test

@@ -1,7 +1,9 @@
 package com.azuredevid.cassy.ui.navigation
 
 import com.azuredevid.cassy.domain.repository.DeviceProfile
+import com.azuredevid.cassy.domain.repository.DeviceBindingRejected
 import com.azuredevid.cassy.domain.repository.DeviceProfileRepository
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -84,5 +86,35 @@ class DeviceRoleViewModelTest {
         unset.refresh()
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(true, unset.uiState.value.splitBillEnabled)
+    }
+
+    @Test
+    fun transportFailureKeepsRoleButBindingDenialLocksUntilCleanup() = runTest {
+        var result = Result.success(DeviceProfile("kds"))
+        val repository = object : DeviceProfileRepository {
+            override suspend fun profile() = result
+        }
+        val vm = DeviceRoleViewModel(repository, { false }, { 0 })
+        vm.refresh()
+        dispatcher.scheduler.runCurrent()
+        assertEquals(DeviceHome.KDS, vm.uiState.value.home)
+
+        result = Result.failure(IOException("offline"))
+        vm.refresh()
+        dispatcher.scheduler.runCurrent()
+        assertEquals(DeviceRoleUiState(DeviceHome.KDS), vm.uiState.value)
+
+        result = Result.failure(DeviceBindingRejected())
+        vm.refresh()
+        dispatcher.scheduler.runCurrent()
+        assertEquals(true, vm.uiState.value.bindingRejected)
+
+        result = Result.success(DeviceProfile("pos"))
+        vm.refresh()
+        dispatcher.scheduler.runCurrent()
+        assertEquals(true, vm.uiState.value.bindingRejected)
+
+        vm.onRejectedBindingCleared()
+        assertEquals(DeviceRoleUiState(), vm.uiState.value)
     }
 }

@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -57,8 +58,6 @@ import com.azuredevid.cassy.ui.designsystem.CassyDimens
 import com.azuredevid.cassy.ui.designsystem.cassyPopOnChange
 import com.azuredevid.cassy.ui.designsystem.CassyPrimaryButton
 import com.azuredevid.cassy.ui.designsystem.CassySecondaryButton
-import com.azuredevid.cassy.ui.designsystem.CassyStatusBadge
-import com.azuredevid.cassy.ui.designsystem.CassyToastTone
 import com.azuredevid.cassy.ui.pos.CartItem
 import com.azuredevid.cassy.ui.shift.components.ShiftStatusBanner
 import java.text.NumberFormat
@@ -82,7 +81,7 @@ fun PosMobilePortraitLayout(
     catalogError: String?,
     onRetryCatalog: () -> Unit,
     onProductSelected: (CatalogProduct) -> Unit,
-    isPrinterOnline: Boolean,
+    isPrinterConfigured: Boolean,
     isShiftOpen: Boolean,
     currentShift: Shift?,
     onOpenShiftClick: () -> Unit,
@@ -149,7 +148,6 @@ fun PosMobilePortraitLayout(
     var showCartSheet by rememberSaveable { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val totalItems = cart.sumOf { it.quantity }
-    val totalAmountFormatted = rupiahFormat.format(quote?.totalAmount ?: 0L)
 
     Column(modifier = modifier.fillMaxSize()) {
         // Compact Mobile Top Header
@@ -165,21 +163,19 @@ fun PosMobilePortraitLayout(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(CassyDimens.SpaceSm)
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    CassyStatusBadge(
+                    Text(
                         text = stringResource(
-                            if (isPrinterOnline) R.string.lan_status_ok else R.string.lan_status_off
+                            if (isPrinterConfigured) R.string.pos_printer_configured else R.string.pos_printer_not_configured
                         ),
-                        tone = if (isPrinterOnline) CassyToastTone.SUCCESS else CassyToastTone.WARNING
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -310,11 +306,16 @@ fun PosMobilePortraitLayout(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = stringResource(
-                                R.string.pos_mobile_cart_items_format,
-                                totalItems,
-                                totalAmountFormatted
-                            ),
+                            text = if (quote == null) {
+                                pluralStringResource(R.plurals.pos_mobile_cart_items, totalItems, totalItems)
+                            } else {
+                                pluralStringResource(
+                                    R.plurals.pos_mobile_cart_items_with_total,
+                                    totalItems,
+                                    totalItems,
+                                    stringResource(R.string.cash_chip_rp, rupiahFormat.format(quote.totalAmount))
+                                )
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,

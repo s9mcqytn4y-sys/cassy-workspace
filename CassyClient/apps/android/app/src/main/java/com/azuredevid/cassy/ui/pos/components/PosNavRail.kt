@@ -9,13 +9,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PointOfSale
 import androidx.compose.material.icons.rounded.Print
-import androidx.compose.material.icons.rounded.PrintDisabled
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SoupKitchen
@@ -38,7 +39,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.azuredevid.cassy.R
 import com.azuredevid.cassy.ui.designsystem.CassyDimens
-import com.azuredevid.cassy.ui.theme.statusErrFg
 
 /**
  * Panel 1 of the tablet cashier: a fixed 88dp rail with the screens a cashier switches to, and the
@@ -46,7 +46,7 @@ import com.azuredevid.cassy.ui.theme.statusErrFg
  */
 @Composable
 fun PosNavRail(
-    isPrinterOnline: Boolean,
+    isPrinterConfigured: Boolean,
     onNavigateToSettings: () -> Unit,
     onNavigateToCatalog: () -> Unit = {},
     onNavigateToKds: () -> Unit = {},
@@ -66,9 +66,10 @@ fun PosNavRail(
                 .fillMaxHeight()
                 .padding(vertical = CassyDimens.SpaceLg, horizontal = CassyDimens.SpaceXs),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(CassyDimens.SpaceSm)
         ) {
             Column(
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(CassyDimens.SpaceSm)
             ) {
@@ -88,17 +89,16 @@ fun PosNavRail(
                 RailItem(Icons.Rounded.QrCodeScanner, stringResource(R.string.pos_rail_pairing), onClick = onNavigateToPairing)
             }
 
-            // Printer state is text, not only a dot, so it reads at a glance and for TalkBack.
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
-                    imageVector = if (isPrinterOnline) Icons.Rounded.Print else Icons.Rounded.PrintDisabled,
+                    imageVector = Icons.Rounded.Print,
                     contentDescription = null,
-                    tint = if (isPrinterOnline) MaterialTheme.colorScheme.primary else statusErrFg()
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = stringResource(if (isPrinterOnline) R.string.pos_rail_printer_ok else R.string.pos_rail_printer_off),
+                    text = stringResource(if (isPrinterConfigured) R.string.pos_printer_configured else R.string.pos_printer_not_configured),
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (isPrinterOnline) MaterialTheme.colorScheme.onSurfaceVariant else statusErrFg(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
             }

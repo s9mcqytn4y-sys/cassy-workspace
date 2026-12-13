@@ -210,7 +210,6 @@ class KdsViewModel(
     }
 
     private fun observeRealtime() {
-        realtime.start(viewModelScope)
         viewModelScope.launch {
             var previous = realtime.connectionState.value
             realtime.connectionState.collect { state ->

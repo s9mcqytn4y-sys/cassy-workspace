@@ -19,6 +19,7 @@ data class ServerConnectivityState(
  * Observes OS network availability and live backend /api/v1/health reachability.
  */
 interface ServerHealthMonitor {
+    /** Emits each probe result, including successive probes with the same status. */
     fun observeConnectivity(): Flow<ServerConnectivityState>
     fun requestProbe()
     suspend fun probeNow(): ServerConnectivityState

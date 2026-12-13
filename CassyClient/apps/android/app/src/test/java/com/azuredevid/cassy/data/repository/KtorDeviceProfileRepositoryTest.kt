@@ -3,11 +3,13 @@ package com.azuredevid.cassy.data.repository
 import androidx.datastore.core.DataStore
 import com.azuredevid.cassy.data.local.OfflinePricingSnapshot
 import com.azuredevid.cassy.data.local.OfflinePricingStore
+import com.azuredevid.cassy.domain.repository.DeviceBindingRejected
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +22,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KtorDeviceProfileRepositoryTest {
+    @Test
+    fun `only access denial is treated as a rejected binding`() = runTest {
+        val settings = object : ServerSettingsRepository {
+            override fun getBaseUrl() = "https://cassy.test"
+            override fun setBaseUrl(url: String) = Unit
+        }
+        val cases = listOf(
+            Triple(HttpStatusCode.Unauthorized, """{"code":"DEVICE_INVALID"}""", true),
+            Triple(HttpStatusCode.Unauthorized, "", false),
+            Triple(HttpStatusCode.Forbidden, "<html>Forbidden</html>", false),
+            Triple(HttpStatusCode.ServiceUnavailable, "", false)
+        )
+        for ((status, body, rejected) in cases) {
+            HttpClient(MockEngine { respond(body, status) }).use { client ->
+                val repo = KtorDeviceProfileRepository(client, settings, { "device-fixture" })
+                val result = repo.profile()
+                assertTrue(result.isFailure)
+                assertEquals(rejected, result.exceptionOrNull() is DeviceBindingRejected)
+            }
+        }
+    }
+
     @Test
     fun `offline enabled device fetches full catalog and retains pricing snapshot`() = runTest {
         val snapshot = MutableStateFlow(OfflinePricingSnapshot())
