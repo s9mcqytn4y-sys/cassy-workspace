@@ -1043,4 +1043,10 @@
     <string name="pos_offline_queued">Order %1$s saved offline and sent once connected.</string>
     <string name="settings_delete_store_account">Delete store account</string>
     <string name="shift_banner_active">Shift active</string>
+    <string name="pos_edc_keep_slip">The card payment could not be recorded. Keep the EDC receipt and check the status before charging again.</string>
+    <string name="pos_checkout_requires_connection">Reconnect this device to check the order before accepting payment.</string>
+    <string name="pos_checkout_recovery_pending">A transaction is unconfirmed. Retry to check or resume the same transaction.</string>
+    <string name="pos_checkout_retry_failed">The transaction status could not be confirmed. Check your connection and retry.</string>
+    <string name="pos_checkout_recovered">Payment status confirmed. Reprint the receipt if needed.</string>
+    <string name="pos_checkout_recovered_bill">Order found. Check the remaining balance before continuing.</string>
 </resources>

@@ -5,6 +5,7 @@ import com.azuredevid.cassy.domain.error.DomainError
 import com.azuredevid.cassy.domain.repository.ServerConnectionStatus
 import com.azuredevid.cassy.domain.repository.ServerHealthMonitor
 import com.azuredevid.cassy.data.local.OfflinePricingStore
+import com.azuredevid.cassy.data.local.PosCheckoutJournal
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -47,7 +48,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -71,7 +75,8 @@ class PosViewModel(
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
     private val bluetoothPrinter: BluetoothPrinterClient? = null,
     private val healthMonitor: ServerHealthMonitor? = null,
-    offlinePricing: OfflinePricingStore? = null
+    offlinePricing: OfflinePricingStore? = null,
+    private val checkoutJournal: PosCheckoutJournal? = null
 ) : ViewModel() {
 
     private companion object {
@@ -84,6 +89,7 @@ class PosViewModel(
 
     private val printDispatcher = PosPrintDispatcher(printerManager, bluetoothPrinter)
     private val tabCoordinator = PosTabCoordinator(tableTabRepository)
+    private val checkoutRecovery = PosCheckoutRecovery(posOrderRepository, checkoutJournal, ::checkoutScope)
     private val paymentCoordinator = PosPaymentCoordinator(
         posOrderRepository = posOrderRepository,
         printerSettings = printerSettings,
@@ -92,13 +98,12 @@ class PosViewModel(
         tabCoordinator = tabCoordinator,
         soundPlayer = soundPlayer,
         bluetoothPrinter = bluetoothPrinter,
-        offlineSyncCoordinator = offlineSyncCoordinator,
-        storeSlugProvider = { sessionManager.getStoreSlug() },
-        cashierIdProvider = { sessionManager.currentSession()?.staff?.userId }
+        recovery = checkoutRecovery
     )
 
     private val _uiState = MutableStateFlow(
         PosUiState(
+            checkoutJournalReady = checkoutJournal == null,
             selectedCategoryId = savedStateHandle.get<String>(KEY_SELECTED_CATEGORY) ?: "all",
             searchQuery = savedStateHandle.get<String>(KEY_SEARCH_QUERY).orEmpty(),
             orderType = savedStateHandle.get<String>(KEY_ORDER_TYPE) ?: "DINE-IN",
@@ -119,6 +124,7 @@ class PosViewModel(
     private var qrisPollJob: Job? = null
 
     init {
+        observeCheckoutJournal()
         observePrinterConfig()
         observeAudioPreference()
         observeRealtimeEvents()
@@ -128,6 +134,96 @@ class PosViewModel(
             viewModelScope.launch { runCatchingCancellable { sync.syncPendingOrders() } }
         }
         observeConnectivity()
+    }
+
+    private fun checkoutScope(): String? {
+        val session = sessionManager.currentSession()?.takeIf { it.isAuthenticated } ?: return null
+        val staff = session.staff ?: return null
+        val server = serverSettings?.getBaseUrl()?.trimEnd('/')?.takeIf(String::isNotBlank) ?: return null
+        if (staff.storeId.isBlank() || staff.userId.isBlank()) return null
+        return listOf(server, staff.storeId, staff.userId).joinToString("\n")
+    }
+
+    private fun observeCheckoutJournal() {
+        val journal = checkoutJournal ?: return
+        viewModelScope.launch {
+            val urls = serverSettings?.baseUrlFlow ?: flowOf("")
+            sessionManager.sessionFlow.combine(urls) { _, _ -> checkoutScope() }
+                .distinctUntilChanged()
+                .collectLatest { scope ->
+                    _uiState.update { it.copy(checkoutJournalReady = false, checkoutRecoveryPending = false) }
+                    if (scope != null) {
+                        journal.observePending(scope)
+                            .catch {
+                                _uiState.update { it.copy(checkoutRecoveryPending = true, checkoutJournalReady = true) }
+                            }
+                            .collect { pending ->
+                                _uiState.update { it.copy(checkoutJournalReady = true, checkoutRecoveryPending = pending) }
+                            }
+                    }
+                }
+        }
+    }
+
+    fun retryPendingCheckout() {
+        val snapshot = _uiState.value
+        if (!snapshot.checkoutRecoveryPending || snapshot.isSubmittingOrder || snapshot.activeQrisPayment != null) return
+        val scope = checkoutScope()
+        _uiState.update { it.copy(isSubmittingOrder = true, showCashModal = false, showEdcModal = false) }
+        viewModelScope.launch {
+            checkoutRecovery.recover(scope)
+                .onSuccess { recovered ->
+                    if (scope != checkoutScope()) {
+                        _uiState.update { it.copy(isSubmittingOrder = false) }
+                        return@launch
+                    }
+                    val order = recovered.order
+                    val payment = recovered.payment?.payment
+                    val isPaid = order.paymentStatus.equals("paid", ignoreCase = true)
+                    val isSettled = payment?.status?.lowercase() in setOf("paid", "settled")
+                    if (payment?.method == "qris" && !isPaid && !isSettled &&
+                        payment.status.lowercase() !in setOf("expired", "cancelled", "failed", "denied")
+                    ) {
+                        _uiState.update {
+                            it.copy(
+                                isSubmittingOrder = false,
+                                pendingOrder = order,
+                                activeQrisPayment = payment,
+                                recoveredQris = true,
+                                qrisStatusUnavailable = false,
+                                qrisLastCheckedAt = null
+                            )
+                        }
+                        startQrisPolling()
+                        return@launch
+                    }
+                    if (isPaid) {
+                        clearCartAfterPayment(lastOrderId = order.id)
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                pendingOrder = order,
+                                isSubmittingOrder = false,
+                                splitOrderId = order.id.takeIf {
+                                    payment == null || isSettled || snapshot.pendingOrder?.id != order.id
+                                }
+                            )
+                        }
+                    }
+                    runCatchingCancellable {
+                        checkoutRecovery.complete(scope, recovered.key)
+                    }
+                    val message = if (isPaid || isSettled) R.string.pos_checkout_recovered
+                    else R.string.pos_checkout_recovered_bill
+                    _effects.emit(PosUiEffect.ShowToast(UiText.res(message), CassyToastTone.INFO))
+                }
+                .onFailure {
+                    _uiState.update { it.copy(isSubmittingOrder = false) }
+                    _effects.emit(
+                        PosUiEffect.ShowToast(UiText.res(R.string.pos_checkout_retry_failed), CassyToastTone.WARNING)
+                    )
+                }
+        }
     }
 
     private fun observeOfflineQueue(sync: OfflineSyncCoordinator) {
@@ -835,11 +931,17 @@ class PosViewModel(
     fun startSplitBill() {
         val snapshot = _uiState.value
         val quote = snapshot.quote ?: return
-        if (snapshot.cart.isEmpty() || snapshot.isSubmittingOrder || snapshot.tableId != null) return
+        if (snapshot.cart.isEmpty() || snapshot.isCartLocked || snapshot.tableId != null) return
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmittingOrder = true, settlementError = null) }
-            paymentCoordinator.ensureOrderCreated(_uiState, snapshot, quote).fold(
-                onSuccess = { order -> _uiState.update { it.copy(isSubmittingOrder = false, splitOrderId = order.id) } },
+            val scope = checkoutRecovery.scope
+            paymentCoordinator.ensureOrderCreated(_uiState, snapshot, quote, scope).fold(
+                onSuccess = { order ->
+                    _uiState.update { it.copy(isSubmittingOrder = false, splitOrderId = order.id) }
+                    _uiState.value.pendingOrderIdempotencyKey?.let { key ->
+                        runCatchingCancellable { checkoutRecovery.complete(scope, key) }
+                    }
+                },
                 onFailure = { err ->
                     val message = err.toUiText(R.string.pos_msg_split_order_failed)
                     _uiState.update { it.copy(isSubmittingOrder = false, settlementError = message) }
@@ -890,7 +992,7 @@ class PosViewModel(
     }
 
     fun openCashModal() {
-        if (_uiState.value.cart.isEmpty() || _uiState.value.quote == null) return
+        if (_uiState.value.isCartLocked || _uiState.value.cart.isEmpty() || _uiState.value.quote == null) return
         _uiState.update { it.copy(showCashModal = true, settlementError = null) }
     }
 
@@ -902,10 +1004,14 @@ class PosViewModel(
     fun submitCashPayment(tenderedAmount: Long, drawerId: String? = null, shiftId: String? = null) {
         val snapshot = _uiState.value
         val quote = snapshot.quote ?: return
-        if (snapshot.cart.isEmpty() || snapshot.isSubmittingOrder) return
+        if (snapshot.cart.isEmpty() || snapshot.isCartLocked) return
         val offline = offlineSale
-        if (snapshot.isOffline && offline != null) {
-            viewModelScope.launch { sellOffline(offline, snapshot, tenderedAmount, shiftId) }
+        if (snapshot.isOffline) {
+            if (offline != null && snapshot.pendingOrder == null) {
+                viewModelScope.launch { sellOffline(offline, snapshot, tenderedAmount, shiftId) }
+            } else {
+                _uiState.update { it.copy(settlementError = UiText.res(R.string.pos_checkout_requires_connection)) }
+            }
             return
         }
         viewModelScope.launch {
@@ -922,7 +1028,7 @@ class PosViewModel(
     }
 
     fun openEdcModal() {
-        if (_uiState.value.cart.isEmpty() || _uiState.value.quote == null) return
+        if (_uiState.value.isCartLocked || _uiState.value.cart.isEmpty() || _uiState.value.quote == null) return
         _uiState.update { it.copy(showEdcModal = true, settlementError = null) }
     }
 
@@ -935,7 +1041,11 @@ class PosViewModel(
     fun submitEdcPayment(reference: String, drawerId: String? = null) {
         val snapshot = _uiState.value
         val quote = snapshot.quote ?: return
-        if (snapshot.cart.isEmpty() || snapshot.isSubmittingOrder || reference.isBlank()) return
+        if (snapshot.cart.isEmpty() || snapshot.isCartLocked || reference.isBlank()) return
+        if (snapshot.isOffline) {
+            _uiState.update { it.copy(settlementError = UiText.res(R.string.pos_edc_keep_slip)) }
+            return
+        }
         viewModelScope.launch {
             paymentCoordinator.submitCashPayment(
                 stateFlow = _uiState,
@@ -953,7 +1063,7 @@ class PosViewModel(
     fun startQrisPayment(drawerId: String? = null) {
         val snapshot = _uiState.value
         val quote = snapshot.quote ?: return
-        if (snapshot.cart.isEmpty() || snapshot.isSubmittingOrder) return
+        if (snapshot.cart.isEmpty() || snapshot.isCartLocked) return
         viewModelScope.launch {
             paymentCoordinator.startQrisPayment(
                 stateFlow = _uiState,
@@ -974,7 +1084,7 @@ class PosViewModel(
     fun submitPlatformPayment(drawerId: String? = null) {
         val snapshot = _uiState.value
         val quote = snapshot.quote ?: return
-        if (snapshot.cart.isEmpty() || snapshot.isSubmittingOrder || snapshot.selectedSalesChannelId == null) return
+        if (snapshot.cart.isEmpty() || snapshot.isCartLocked || snapshot.selectedSalesChannelId == null) return
         viewModelScope.launch {
             paymentCoordinator.submitPlatformPayment(
                 stateFlow = _uiState,

@@ -238,6 +238,14 @@ fun PosLandscapeScreen(
                         tone = CassyToastTone.INFO
                     )
                 }
+                if (posState.checkoutRecoveryPending && !posState.isSubmittingOrder && posState.activeQrisPayment == null) {
+                    CassyErrorBanner(
+                        message = stringResource(R.string.pos_checkout_recovery_pending),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        tone = CassyToastTone.WARNING,
+                        onRetry = posViewModel::retryPendingCheckout
+                    )
+                }
                 CassySnackbarHost(hostState = snackbarHostState)
             }
         }
@@ -355,9 +363,12 @@ fun PosLandscapeScreen(
                     }
                 }
 
-                if (totalWidth >= CassyDimens.PosThreeColumnBreakpoint) {
-                    val catalogWidth = totalWidth - CassyDimens.PosRailWidth - CassyDimens.PosOrderPanelWidth - 2.dp
-                    val orderWidth = CassyDimens.PosOrderPanelWidth
+                if (totalWidth >= CassyDimens.PosThreeColumnBreakpoint && maxHeight >= CassyDimens.PosThreeColumnMinHeight) {
+                    val orderWidth = (totalWidth * 0.42f).coerceIn(
+                        CassyDimens.PosOrderPanelMinWidth,
+                        CassyDimens.PosOrderPanelWidth
+                    )
+                    val catalogWidth = totalWidth - CassyDimens.PosRailWidth - orderWidth - 2.dp
 
                     Row(modifier = Modifier.fillMaxSize()) {
                         PosNavRail(

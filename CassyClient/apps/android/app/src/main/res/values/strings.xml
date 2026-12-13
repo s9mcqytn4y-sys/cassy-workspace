@@ -1037,4 +1037,10 @@
     <string name="pos_offline_queued">Pesanan %1$s disimpan offline dan dikirim saat tersambung.</string>
     <string name="settings_delete_store_account">Hapus akun toko</string>
     <string name="shift_banner_active">Shift aktif</string>
+    <string name="pos_edc_keep_slip">Pembayaran kartu belum dapat dicatat. Simpan slip EDC dan periksa status sebelum menagih ulang.</string>
+    <string name="pos_checkout_requires_connection">Sambungkan perangkat untuk memeriksa pesanan sebelum menerima pembayaran.</string>
+    <string name="pos_checkout_recovery_pending">Ada transaksi yang belum dikonfirmasi. Coba lagi untuk memeriksa atau melanjutkan transaksi yang sama.</string>
+    <string name="pos_checkout_retry_failed">Status transaksi belum dapat dipastikan. Periksa koneksi dan coba lagi.</string>
+    <string name="pos_checkout_recovered">Status pembayaran sudah dikonfirmasi. Cetak ulang struk bila diperlukan.</string>
+    <string name="pos_checkout_recovered_bill">Pesanan ditemukan. Periksa sisa tagihan sebelum melanjutkan.</string>
 </resources>

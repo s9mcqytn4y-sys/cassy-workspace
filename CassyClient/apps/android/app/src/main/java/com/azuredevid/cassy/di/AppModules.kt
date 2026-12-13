@@ -10,6 +10,7 @@ import com.azuredevid.cassy.core.hardware.AndroidBluetoothEscPosManager
 import com.azuredevid.cassy.core.hardware.BluetoothPrinterClient
 import com.azuredevid.cassy.core.hardware.PrinterPort9100Manager
 import com.azuredevid.cassy.data.local.CassyDatabase
+import com.azuredevid.cassy.data.local.PosCheckoutJournal
 import com.azuredevid.cassy.data.local.OfflineOrderDao
 import com.azuredevid.cassy.data.local.OfflineSyncCoordinator
 import com.azuredevid.cassy.core.hardware.ShiftReportThermalBuilder
@@ -94,6 +95,7 @@ val appModule = module {
     single<ShiftReportThermalBuilder> { ShiftReportThermalBuilder() }
     single<BiometricSecurityManager> { BiometricSecurityManager(androidContext()) }
     single<AeadCipher> { AndroidTinkAeadCipher(androidContext()) }
+    single { PosCheckoutJournal(androidContext(), get()) }
     single<SessionManager> { DataStoreSessionManager(androidContext(), get()) }
     single { OfflinePricingStore(androidContext(), CoroutineScope(Dispatchers.IO + SupervisorJob())) }
     single<ServerSettingsRepository> { DataStoreServerSettingsRepository(androidContext()) }
@@ -382,7 +384,8 @@ val viewModelModule = module {
             savedStateHandle = get(),
             bluetoothPrinter = get(),
             healthMonitor = get(),
-            offlinePricing = get()
+            offlinePricing = get(),
+            checkoutJournal = get()
         )
     }
     viewModel {

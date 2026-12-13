@@ -37,10 +37,13 @@ object CassyDimens {
 
     val SplitPaneBreakpoint = 760.dp
 
-    /** Tablet cashier (UiSpecPosTablet): fixed columns so large screens add catalog space, not wider panels. */
+    /** Tablet cashier keeps the order pane bounded so extra space goes to the catalog. */
     val PosThreeColumnBreakpoint = 840.dp
+    val PosThreeColumnMinHeight = 480.dp
     val PosRailWidth = 88.dp
+    val PosOrderPanelMinWidth = 360.dp
     val PosOrderPanelWidth = 420.dp
     val PosCatalogCardWidth = 184.dp
+    val PosCatalogCompactCardWidth = 144.dp
     val SearchFieldMaxWidth = 360.dp
 }

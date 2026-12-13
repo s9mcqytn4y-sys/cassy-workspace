@@ -1,11 +1,13 @@
 # Daftar kerja Cassy SaaS
 
-Diperiksa 11 Desember 2026, WIB. Target terdekat adalah satu shift pada satu gerai dine-in dengan satu kasir, satu dapur, dan satu shift. POS inti gratis. Layanan cloud berbayar menyusul setelah ada data pemakaian.
+Diperiksa 13 Desember 2026, WIB. Target terdekat adalah satu shift pada satu gerai dine-in dengan satu kasir, satu dapur, dan satu shift. POS inti gratis. Layanan cloud berbayar menyusul setelah ada data pemakaian.
 
 ## Mulai dari sini
 
-- [ ] **Periksa perubahan lokal dan susun kandidat pilot.** Kelompokkan perubahan menjadi tampilan POS/KDS, izin perangkat, pemulihan pesanan offline, dan dokumen. Tinjau setiap kelompok terhadap `main` berbasis `2f1d7f4`. Selesai saat setiap kelompok punya daftar file, hasil tes, dan status siap diajukan. Lanjutkan ke PR dan pemeriksaan GitHub setelah izin publikasi berlaku.
-- [ ] **Cocokkan kode, APK, dan API.** Gunakan satu SHA kandidat setelah perubahan disimpan ke Git. Selesai saat pemeriksaan wajib lulus pada SHA itu, APK dan image API bisa ditelusuri ke sumber yang sama, serta screenshot menunjukkan ukuran portrait dan landscape yang benar.
+- [x] **Susun dan cocokkan kandidat lokal.** Commit `ce92969` mengikat kode, APK dan image API melalui `Candidate.json`. Fixture satu shift di stack lokal lulus. Bukti ada di [checklist satu shift](../PilotShiftAcceptance.md).
+- [x] **Periksa kandidat di GitHub dan layar Android.** Seluruh 12 pemeriksaan wajib PR lulus. Dari emulator `ce92969`, 89 PNG sudah diperiksa. POS dan KDS lolos pemeriksaan ukuran portrait dan landscape. [PR #4](https://github.com/s9mcqytn4y-sys/cassy-workspace/pull/4)
+- [x] **Audit referensi desain POS dan KDS.** Cocokkan empat screenshot kandidat dengan komposisi referensi. Verifikasi token, susun perubahan per layar, dan siapkan cara mengukur alur kasir serta pemulihan KDS. [Audit desain](CassyPosKdsDesignReview.md)
+- [ ] **Terima koreksi checkout dan layout tablet pada kandidat berikutnya.** Cocokkan metode, nominal, dan ID setelah respons hilang. Pastikan modal transaksi memakai batas lebar serta tombol tetap terlihat pada jendela pendek. Catat gate di [checklist satu shift](../PilotShiftAcceptance.md).
 - [ ] **Jalankan satu shift sandbox.** Pakai Android POS, KDS, dan printer LAN. Uji QR meja, pembayaran tunai dan sandbox, pemisahan tagihan, struk, void atau return, serta tutup shift. Putus dan pulihkan koneksi di tengah skenario. Selesai saat ledger dan struk cocok, pesanan dan pembayaran tidak ganda, serta waktu intervensi staf tercatat. Gunakan [checklist satu shift](../PilotShiftAcceptance.md).
 
 ## Sudah ada buktinya
@@ -25,6 +27,12 @@ Diperiksa 11 Desember 2026, WIB. Target terdekat adalah satu shift pada satu ger
 File navigasi, sesi dan terjemahan menyentuh lebih dari satu kelompok. Tinjau bagian yang saling bergantung sebelum menyusun kandidat.
 
 ## Setelah kandidat siap
+
+1. **Siapkan lingkungan gerai.** Catat alamat API sandbox yang dapat dijangkau dari tablet, model printer, versi Android, dan kode outlet uji. Selesai saat POS dan KDS terhubung pada jaringan gerai serta satu cetakan uji keluar.
+2. **Jalankan satu shift dari awal sampai tutup.** Uji order dari QR meja sampai struk, putus-sambung LAN, dan pencabutan satu dari dua perangkat. Selesai saat laporan kas cocok, tiket dapur muncul sekali, transaksi tertunda dapat ditelusuri, dan intervensi staf tercatat.
+3. **Pilih perbaikan pengalaman pengguna dari hasil shift.** Urutkan hambatan menurut frekuensi dan waktu yang terbuang. Mulai dari satu alur, lalu ukur ulang pada ponsel dan tablet. Selesai saat kasir dapat mengulang alur dengan lebih sedikit intervensi dan bukti ada di checklist.
+
+Di POS portrait, ukur berapa langkah dari mencari menu sampai membuka pembayaran saat katalog panjang. Di KDS, ukur waktu dari koneksi pulih sampai tiket tampil dan periksa apakah operator perlu menyegarkan layar. Gunakan hasil ini untuk memilih satu perbaikan setelah shift.
 
 | Tugas | Selesai saat |
 | --- | --- |

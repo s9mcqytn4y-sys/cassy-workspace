@@ -78,7 +78,9 @@ fun PosCatalogGrid(
 ) {
     val context = LocalContext.current
     val clearSearchDesc = stringResource(R.string.a11y_clear_search)
-    val columns = if (gridWidth < 600.dp) GridCells.Fixed(2) else GridCells.Adaptive(CassyDimens.PosCatalogCardWidth)
+    val columns = GridCells.Adaptive(
+        if (gridWidth < 600.dp) CassyDimens.PosCatalogCompactCardWidth else CassyDimens.PosCatalogCardWidth
+    )
 
     Column(
         modifier = modifier
