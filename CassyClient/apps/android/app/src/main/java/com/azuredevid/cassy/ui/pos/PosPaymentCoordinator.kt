@@ -125,12 +125,12 @@ internal class PosPaymentCoordinator(
         initiatePayment(stateFlow, snapshot, scope, order, payment).onSuccess { res ->
             val settledOrder = res.order ?: order
             if (res.isIdempotentReplay) {
+                finishPayment(stateFlow, scope, order.id)
                 if (settlesWholeBill(stateFlow.value, settledOrder)) {
                     onClearCart(settledOrder.id)
                 } else {
                     stateFlow.update { it.copy(isSubmittingOrder = false, pendingOrder = settledOrder) }
                 }
-                finishPayment(scope, order.id)
                 return@onSuccess
             }
             val config = printerSettings.getConfig()
@@ -144,9 +144,9 @@ internal class PosPaymentCoordinator(
                     paymentLabel = paymentLabel,
                     cashTenderedIdr = if (isEdc) null else res.payment.cashTenderedAmount ?: tenderedAmount,
                     changeIdr = res.payment.changeGivenAmount,
+                    beforeReady = { finishPayment(stateFlow, scope, order.id) },
                     onEffect = onEffect
                 )
-                finishPayment(scope, order.id)
                 return@onSuccess
             }
             printLastShareReceipt(
@@ -171,8 +171,8 @@ internal class PosPaymentCoordinator(
             if (hasFailover) {
                 stateFlow.update { it.copy(failoverAlert = UiText.res(R.string.pos_msg_station_failover)) }
             }
+            finishPayment(stateFlow, scope, order.id)
             onClearCart(settledOrder.id)
-            finishPayment(scope, order.id)
             val orderNo = settledOrder.orderNumber.ifBlank { order.id.takeLast(8).uppercase() }
             soundPlayer?.play(CassyAudioCue.ORDER_PAID)
             onEffect(PosUiEffect.CashPaymentCompleted(orderNo))
@@ -231,8 +231,8 @@ internal class PosPaymentCoordinator(
         initiatePayment(stateFlow, snapshot, scope, order, payment).onSuccess { res ->
             val settledOrder = res.order ?: order
             if (res.isIdempotentReplay) {
+                finishPayment(stateFlow, scope, order.id)
                 onClearCart(settledOrder.id)
-                finishPayment(scope, order.id)
                 return@onSuccess
             }
             val config = printerSettings.getConfig()
@@ -251,8 +251,8 @@ internal class PosPaymentCoordinator(
             if (hasFailover) {
                 stateFlow.update { it.copy(failoverAlert = UiText.res(R.string.pos_msg_station_failover)) }
             }
+            finishPayment(stateFlow, scope, order.id)
             onClearCart(settledOrder.id)
-            finishPayment(scope, order.id)
             val orderNo = settledOrder.orderNumber.ifBlank { order.id.takeLast(8).uppercase() }
             soundPlayer?.play(CassyAudioCue.ORDER_PAID)
             onEffect(PosUiEffect.CashPaymentCompleted(orderNo))
@@ -360,7 +360,7 @@ internal class PosPaymentCoordinator(
                     )
                 }
                 if (updatedAttempt?.status?.lowercase() in setOf("expired", "cancelled", "failed", "denied")) {
-                    finishPayment(recovery.scope, order.id)
+                    finishPayment(stateFlow, recovery.scope, order.id)
                 }
                 val paid = detail.order.paymentStatus.equals("paid", ignoreCase = true) ||
                     updatedAttempt?.status?.lowercase() in setOf("settled", "paid")
@@ -395,9 +395,13 @@ internal class PosPaymentCoordinator(
             .takeIf { snapshot.pendingOrder == null && snapshot.tableId == null }
     )
 
-    private suspend fun finishPayment(scope: String?, orderId: String) {
-        com.azuredevid.cassy.core.coroutines.runCatchingCancellable {
+    private suspend fun finishPayment(stateFlow: MutableStateFlow<PosUiState>, scope: String?, orderId: String) {
+        val cleared = com.azuredevid.cassy.core.coroutines.runCatchingCancellable {
             recovery.completePayment(scope, orderId)
+        }.getOrDefault(false)
+        // A new cart can become available only after the previous durable attempt is released.
+        if (cleared && recovery.scope == scope) {
+            stateFlow.update { it.copy(checkoutRecoveryPending = false) }
         }
     }
 
@@ -412,6 +416,7 @@ internal class PosPaymentCoordinator(
         val snapshot = stateFlow.value
         if (snapshot.recoveredQris) {
             onCancelPolling()
+            finishPayment(stateFlow, scope, order.id)
             if (order.paymentStatus.equals("paid", ignoreCase = true)) {
                 onClearCart(order.id)
             } else {
@@ -419,7 +424,6 @@ internal class PosPaymentCoordinator(
                     it.copy(activeQrisPayment = null, pendingOrder = order, splitOrderId = order.id)
                 }
             }
-            finishPayment(scope, order.id)
             onEffect(PosUiEffect.ShowToast(UiText.res(R.string.pos_checkout_recovered)))
             return
         }
@@ -428,9 +432,9 @@ internal class PosPaymentCoordinator(
             advanceToNextSplit(
                 stateFlow = stateFlow,
                 paymentLabel = "QRIS",
+                beforeReady = { finishPayment(stateFlow, scope, order.id) },
                 onEffect = onEffect
             )
-            finishPayment(scope, order.id)
             return
         }
         val config = printerSettings.getConfig()
@@ -450,8 +454,8 @@ internal class PosPaymentCoordinator(
         if (hasFailover) {
             stateFlow.update { it.copy(failoverAlert = UiText.res(R.string.pos_msg_station_failover)) }
         }
+        finishPayment(stateFlow, scope, order.id)
         onClearCart(order.id)
-        finishPayment(scope, order.id)
         val orderNo = order.orderNumber.ifBlank { order.id.takeLast(8).uppercase() }
         soundPlayer?.play(CassyAudioCue.ORDER_PAID)
         onEffect(PosUiEffect.QrisPaymentCompleted(orderNo))
@@ -483,6 +487,7 @@ internal class PosPaymentCoordinator(
         paymentLabel: String,
         cashTenderedIdr: Long? = null,
         changeIdr: Long? = null,
+        beforeReady: suspend () -> Unit,
         onEffect: suspend (PosUiEffect) -> Unit
     ) {
         val state = stateFlow.value
@@ -498,6 +503,7 @@ internal class PosPaymentCoordinator(
         val splits = state.tabSplits.map {
             if (it.id == paid.id) it.copy(status = "paid", paidAmount = it.totalAmount) else it
         }
+        beforeReady()
         stateFlow.update {
             it.copy(
                 tabSplits = splits,

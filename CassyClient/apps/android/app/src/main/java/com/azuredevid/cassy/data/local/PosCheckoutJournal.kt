@@ -61,15 +61,22 @@ class PosCheckoutJournal internal constructor(
         return written
     }
 
-    internal suspend fun clear(scope: String, expectedKey: String) {
+    internal suspend fun clear(scope: String, expectedKey: String): Boolean {
         val key = storageKey(scope)
+        var cleared = false
         store.edit { prefs ->
-            val previous = prefs[key] ?: return@edit
+            val previous = prefs[key]
+            if (previous == null) {
+                cleared = true
+                return@edit
+            }
             val plaintext = cipher.decrypt(Base64.getDecoder().decode(previous), associatedData(scope))
             if (Json.decodeFromString<PendingPosCheckout>(plaintext.decodeToString()).key == expectedKey) {
                 prefs.remove(key)
+                cleared = true
             }
         }
+        return cleared
     }
 
     private fun storageKey(scope: String) = stringPreferencesKey(

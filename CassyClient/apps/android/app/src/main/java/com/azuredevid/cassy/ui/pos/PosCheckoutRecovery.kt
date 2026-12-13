@@ -79,15 +79,16 @@ internal class PosCheckoutRecovery(
         RecoveredPosCheckout(order, payment, key = input.idempotencyKey)
     }
 
-    suspend fun complete(scope: String?, key: String) {
-        if (scope != null) journal?.clear(scope, key)
+    suspend fun complete(scope: String?, key: String): Boolean {
+        val store = journal ?: return true
+        return scope != null && store.clear(scope, key)
     }
 
-    suspend fun completePayment(scope: String?, orderId: String) {
-        val store = journal ?: return
-        if (scope == null) return
-        val attempt = store.read(scope) ?: return
-        if (attempt.payment?.orderId == orderId) store.clear(scope, attempt.key)
+    suspend fun completePayment(scope: String?, orderId: String): Boolean {
+        val store = journal ?: return true
+        if (scope == null) return false
+        val attempt = store.read(scope) ?: return true
+        return attempt.payment?.orderId == orderId && store.clear(scope, attempt.key)
     }
 
     private fun requireActiveScope(scope: String?): String {

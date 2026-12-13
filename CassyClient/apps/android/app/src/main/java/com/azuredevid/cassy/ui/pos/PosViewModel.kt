@@ -197,6 +197,7 @@ class PosViewModel(
                         startQrisPolling()
                         return@launch
                     }
+                    finishCheckoutRecovery(scope, recovered.key)
                     if (isPaid) {
                         clearCartAfterPayment(lastOrderId = order.id)
                     } else {
@@ -210,9 +211,6 @@ class PosViewModel(
                             )
                         }
                     }
-                    runCatchingCancellable {
-                        checkoutRecovery.complete(scope, recovered.key)
-                    }
                     val message = if (isPaid || isSettled) R.string.pos_checkout_recovered
                     else R.string.pos_checkout_recovered_bill
                     _effects.emit(PosUiEffect.ShowToast(UiText.res(message), CassyToastTone.INFO))
@@ -223,6 +221,13 @@ class PosViewModel(
                         PosUiEffect.ShowToast(UiText.res(R.string.pos_checkout_retry_failed), CassyToastTone.WARNING)
                     )
                 }
+        }
+    }
+
+    private suspend fun finishCheckoutRecovery(scope: String?, key: String) {
+        val cleared = runCatchingCancellable { checkoutRecovery.complete(scope, key) }.getOrDefault(false)
+        if (cleared && checkoutScope() == scope) {
+            _uiState.update { it.copy(checkoutRecoveryPending = false) }
         }
     }
 
@@ -937,10 +942,8 @@ class PosViewModel(
             val scope = checkoutRecovery.scope
             paymentCoordinator.ensureOrderCreated(_uiState, snapshot, quote, scope).fold(
                 onSuccess = { order ->
+                    _uiState.value.pendingOrderIdempotencyKey?.let { key -> finishCheckoutRecovery(scope, key) }
                     _uiState.update { it.copy(isSubmittingOrder = false, splitOrderId = order.id) }
-                    _uiState.value.pendingOrderIdempotencyKey?.let { key ->
-                        runCatchingCancellable { checkoutRecovery.complete(scope, key) }
-                    }
                 },
                 onFailure = { err ->
                     val message = err.toUiText(R.string.pos_msg_split_order_failed)

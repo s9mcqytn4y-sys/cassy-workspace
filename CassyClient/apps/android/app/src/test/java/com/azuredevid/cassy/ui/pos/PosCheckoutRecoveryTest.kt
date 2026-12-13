@@ -1,8 +1,12 @@
 package com.azuredevid.cassy.ui.pos
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import com.azuredevid.cassy.core.hardware.PrinterPort9100Manager
 import com.azuredevid.cassy.core.security.AeadCipher
 import com.azuredevid.cassy.data.local.PosCheckoutJournal
+import com.azuredevid.cassy.data.model.OrderQuote
 import com.azuredevid.cassy.domain.error.DomainError
 import com.azuredevid.cassy.domain.error.DomainException
 import com.azuredevid.cassy.domain.model.CreatePosOrderInput
@@ -13,12 +17,19 @@ import com.azuredevid.cassy.domain.model.PosOrder
 import com.azuredevid.cassy.domain.model.PosOrderDetail
 import com.azuredevid.cassy.domain.model.PosPaymentAttempt
 import com.azuredevid.cassy.domain.repository.PosOrderRepository
+import com.azuredevid.cassy.domain.repository.PrinterConfig
+import com.azuredevid.cassy.domain.repository.PrinterSettingsRepository
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -139,16 +150,78 @@ class PosCheckoutRecoveryTest {
         assertEquals(qr, journal.read(STORE)?.payment)
     }
 
-    private fun journal(scope: CoroutineScope) = PosCheckoutJournal(
-        PreferenceDataStoreFactory.create(scope = scope) { folder.root.resolve("checkout.preferences_pb") },
-        object : AeadCipher {
-            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray = associatedData + plaintext
-            override fun decrypt(ciphertext: ByteArray, associatedData: ByteArray): ByteArray {
-                check(ciphertext.copyOf(associatedData.size).contentEquals(associatedData))
-                return ciphertext.copyOfRange(associatedData.size, ciphertext.size)
+    @Test
+    fun `cashier can start the next sale only after the settled journal is released`() = runTest {
+        val delegate = preferences(backgroundScope)
+        val clearing = CompletableDeferred<Unit>()
+        val allowClear = CompletableDeferred<Unit>()
+        var writes = 0
+        val delayedClear = object : DataStore<Preferences> by delegate {
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+                if (++writes == 3) {
+                    clearing.complete(Unit)
+                    allowClear.await()
+                }
+                return delegate.updateData(transform)
             }
         }
-    )
+        val backend = RecordingBackend()
+        val recovery = PosCheckoutRecovery(backend, PosCheckoutJournal(delayedClear, cipher)) { STORE }
+        val emptyConfig = PrinterConfig()
+        val printers = object : PrinterSettingsRepository {
+            override val configFlow = flowOf(emptyConfig)
+            override suspend fun getConfig() = emptyConfig
+            override suspend fun saveConfig(config: PrinterConfig) = Unit
+            override suspend fun clearConfig() = Unit
+        }
+        val printer = PrinterPort9100Manager()
+        val coordinator = PosPaymentCoordinator(
+            posOrderRepository = backend,
+            printerSettings = printers,
+            printerManager = printer,
+            printDispatcher = PosPrintDispatcher(printer, null),
+            tabCoordinator = PosTabCoordinator(null),
+            soundPlayer = null,
+            recovery = recovery
+        )
+        val snapshot = PosUiState(checkoutRecoveryPending = true)
+        val state = MutableStateFlow(snapshot)
+        val nextSale = CompletableDeferred<Unit>()
+        val payment = launch {
+            coordinator.submitCashPayment(
+                stateFlow = state,
+                snapshot = snapshot,
+                quote = OrderQuote(subtotalAmount = 32_000, totalAmount = 32_000),
+                tenderedAmount = 50_000,
+                drawerId = "drawer",
+                onClearCart = {
+                    state.value = state.value.copy(isSubmittingOrder = false)
+                    nextSale.complete(Unit)
+                },
+                onEffect = {}
+            )
+        }
+        clearing.await()
+        assertTrue(state.value.isSubmittingOrder)
+        assertFalse(nextSale.isCompleted)
+        allowClear.complete(Unit)
+        payment.join()
+        assertTrue(nextSale.isCompleted)
+        assertFalse(state.value.isCartLocked)
+    }
+
+    private fun preferences(scope: CoroutineScope) =
+        PreferenceDataStoreFactory.create(scope = scope) { folder.root.resolve("checkout.preferences_pb") }
+
+    private fun journal(scope: CoroutineScope) = PosCheckoutJournal(preferences(scope), cipher)
+
+    private val cipher = object : AeadCipher {
+        override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray = associatedData + plaintext
+        override fun decrypt(ciphertext: ByteArray, associatedData: ByteArray): ByteArray {
+            check(ciphertext.copyOf(associatedData.size).contentEquals(associatedData))
+            return ciphertext.copyOfRange(associatedData.size, ciphertext.size)
+        }
+    }
 
     private class RecordingBackend : PosOrderRepository {
         var loseNextOrderResponse = false
